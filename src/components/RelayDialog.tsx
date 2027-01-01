@@ -71,7 +71,7 @@ function RelayForm({ onClose, onSaved }: Pick<Props, 'onClose' | 'onSaved'>) {
           <button onClick={onClose} aria-label="Close relay settings"><X size={21} /></button>
         </header>
         <div className="relay-body">
-          <p className="relay-lede">WWIT runs yt-dlp inside this browser. A relay forwards its requests to YouTube. Local files never touch it, and whoever runs the relay can see which videos you load. The project's relay is used until you save another.</p>
+          <p className="relay-lede">WWIT runs yt-dlp inside this browser. A relay forwards its requests to YouTube. Local files never touch it, and whoever runs the relay can see which videos you load.</p>
           <label className="relay-field">RELAY ADDRESS
             <input data-autofocus value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://party.example/ytdlp-proxy" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           </label>

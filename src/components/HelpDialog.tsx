@@ -36,7 +36,7 @@ export default function HelpDialog({ open, onClose }: { open: boolean; onClose: 
             <h3>Keyboard</h3>
             <div><kbd>Q</kbd><span>Play / pause A</span><kbd>W</kbd><span>Play / pause B</span><kbd>Z</kbd><span>Sync A</span><kbd>X</kbd><span>Sync B</span><kbd>M</kbd><span>Mix now</span><kbd>← →</kbd><span>Crossfader</span></div>
           </section>
-          <p className="privacy-note">Audio files never leave this device. YouTube video addresses pass through a relay, the project's own or the one you configure, along with this browser's requests for YouTube content. Only mixer preferences and the relay address are stored in this browser; loaded audio and playback state are not restored. Process only media you are authorized to use.</p>
+          <p className="privacy-note">Audio files never leave this device. YouTube video addresses pass through the relay the website runs or the one you configure, along with this browser's requests for YouTube content. Only mixer preferences and the relay address are stored in this browser; loaded audio and playback state are not restored. Process only media you are authorized to use.</p>
           <a className="license-link" href={`${import.meta.env.BASE_URL}third-party-licenses.txt`} target="_blank" rel="noreferrer">OPEN-SOURCE LICENSES <ExternalLink size={12} /></a>
         </div>
       </section>

@@ -47,9 +47,9 @@ The queue takes any YouTube link. Click **QUEUE**, paste a link into the address
 
 ### The relay
 
-Your browser cannot fetch audio from YouTube directly, because YouTube answers only its own pages. WWIT sends its requests through a small program called a relay, which forwards them to YouTube and nothing else. WWIT comes with a relay that the project runs for everyone, so links work with no setup. Whoever runs a relay can see which videos you load through it, and YouTube sees the relay's address instead of yours. If you prefer a relay of your own, enter it under **RELAY**. [Running the relay](docs/running-the-relay.md) shows how.
+Your browser cannot fetch audio from YouTube directly, because YouTube answers only its own pages. WWIT sends its requests through a small program called a relay, which forwards them to YouTube and nothing else. A copy of WWIT needs a relay for YouTube links. Whoever runs a relay can see which videos you load through it, and YouTube sees the relay's address instead of yours. To use a relay of your own, enter it under **RELAY**. [Running the relay](docs/running-the-relay.md) shows how to run one.
 
-If you put WWIT on another website, it uses the project's relay too, and visitors can enter their own under **RELAY**. A website can also run its own relay next to the app, in Node or as a Cloudflare Worker. [Running the relay](docs/running-the-relay.md) walks you through both.
+If you put WWIT on another website, add a relay next to it, in Node or as a Cloudflare Worker, so visitors need no setup. A visitor who prefers a relay of their own can enter it under **RELAY**. [Running the relay](docs/running-the-relay.md) walks you through both.
 
 When WWIT has no relay, or YouTube will not hand over the audio, the deck shows the video in YouTube's own player instead, states the reason, and offers **RETRY** and **RELAY** buttons. The video plays with the controls YouTube gives, but without the waveform, tempo, key lock, and EQ.
 
@@ -102,7 +102,7 @@ To run the checks against a deployment, set `TARGET_URL` to its address. To chec
 
 - Your files never leave your machine. WWIT decodes and analyzes them in the browser.
 - There is no account, no database, and no tracking code.
-- For a YouTube link, WWIT sends the video's address, and YouTube's requests for it, through a relay. By default that is the relay the project runs; if you set your own, it is that one. Whoever runs the relay can see which videos you load. YouTube sees the relay's address instead of yours.
+- For a YouTube link, WWIT sends the video's address, and YouTube's requests for it, through the relay the website runs or the one you set. Whoever runs the relay can see which videos you load. YouTube sees the relay's address instead of yours.
 - The relay access key, the tempo settings, and the relay address are the only things WWIT keeps in your browser. Reload the page and the decks are empty again.
 
 ## How it works

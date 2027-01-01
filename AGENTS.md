@@ -13,7 +13,7 @@ YouTube audio is acquired inside the browser with the embedded yt-dlp WASM engin
 ## Ground rules
 
 - Do not upload local audio or add an account, database, telemetry system, or required backend.
-- Acquire YouTube audio only through the embedded engine and a relay: the one the visitor chose, the one the website runs, or the project's own relay on Cloudflare Workers, which is the default when nothing else is set (`DEFAULT_RELAY_URL` in `src/audio/relayConfig.ts`). Do not add a relay run by a third party, a scraper, or a server of our own beyond that relay, and do not implement ad-blocking circumvention.
+- Acquire YouTube audio only through the embedded engine and a relay: the one the visitor chose, the one the website runs, or or the project's own relay on Cloudflare Workers, which is the default when nothing else is set and once it is deployed (`DEFAULT_RELAY_URL` in `src/audio/relayConfig.ts`, empty until then). Do not add a relay run by a third party, a scraper, or a server of our own beyond that relay, and do not implement ad-blocking circumvention.
 - The relay forwards to a fixed allowlist of YouTube hosts. Keep it a separate, optional component; the application itself stays static.
 - A relay access key is a secret. Never log it, never place it in an error message, a status line, or a URL.
 - Keep embed playback in the official visible iframe. Do not hide the player to simulate an audio-only source, and do not bypass embed restrictions for playback.
@@ -144,7 +144,7 @@ Chromium 156 and Brave 159 pass every check. Playwright's Firefox 162 passes the
 
 ### 8. A two-core machine stalls the page while a track loads
 
-On a machine with two cores, the segment that loads a track while another plays measures a playhead stall of 133 to 150 ms against the limit of 120 ms, and a frame gap of 100 ms. Reproduce it here with `taskset -c 0,1` on the playback check. On sixteen cores the same reading is 50 ms, the sampler's floor. The reading comes from the load's burst of work on the main thread and the analysis worker next to the audio thread. The sound itself was not measured there. The private repository's CI runner has two cores and runs the suite a second time when the first run fails; the first run's report is kept. The next step is to find the burst (the copy for analysis, the install, or the worker's start) and spread it.
+On a machine with two cores, the segment that loads a track while another plays measures a playhead stall of 133 to 150 ms against the limit of 120 ms, and a frame gap of 100 ms. Reproduce it here with `taskset -c 0,1` on the playback check. On sixteen cores the same reading is 50 ms, the sampler's floor. The reading comes from the load's burst of work on the main thread and the analysis worker next to the audio thread. The sound itself was not measured there. CI runs the suite a second time when the first run fails and keeps the first run's report. The next step is to find the burst (the copy for analysis, the install, or the worker's start) and spread it.
 
 ### 9. Offline support excludes YouTube
 

@@ -696,7 +696,7 @@ try {
     }
   })
 
-  await runScenario('4. The project default relay on a static host', async (check, entry) => {
+  await runScenario('4. No relay of the visitor own on a static host', async (check, entry) => {
     let hostBrowser
     let staticHost
     let context
@@ -736,14 +736,14 @@ try {
       const clearText = await page.locator('.relay-status').textContent()
       check('CLEAR removes the saved relay and leaves the project default', await page.evaluate(() => localStorage.getItem('wwit-youtube-relay')) === null && clearText.includes('Saved relay removed'), clearText)
       const afterClear = await address.inputValue()
-      check('The project default relay is used after clearing', /^https:\/\/[\w.-]+\.workers\.dev$/.test(afterClear), afterClear)
-      const defaultRelay = afterClear
+      const projectDefault = /^https:\/\/[\w.-]+\.workers\.dev$/.test(afterClear) ? afterClear : null
+      check('After clearing, the address is the project default relay or none', afterClear === '' || !!projectDefault, afterClear)
       await page.keyboard.press('Escape')
       await dialog.waitFor({ state: 'detached' })
       const strip = await page.locator('.relay-strip').textContent()
-      check('The queue strip names the project default relay', strip.includes(`RELAY · ${new URL(defaultRelay).host}`), strip)
+      check('The queue strip names the relay in use or NOT SET', projectDefault ? strip.includes(`RELAY · ${new URL(projectDefault).host}`) : strip.includes('RELAY · NOT SET'), strip)
       // The default relay is answered as a relay that rejects this page, so the check stays offline.
-      await context.route(`${defaultRelay}/**`, (route) => route.fulfill({ status: 403, headers: { 'Content-Type': 'text/plain' }, body: '' }))
+      if (projectDefault) await context.route(`${projectDefault}/**`, (route) => route.fulfill({ status: 403, headers: { 'Content-Type': 'text/plain' }, body: '' }))
 
       await page.getByRole('button', { name: 'TRY DEMO SET', exact: true }).click()
       await page.waitForFunction(() => document.querySelector('.deck-a h2')?.textContent === 'Neon District' && document.querySelector('.deck-b h2')?.textContent === 'Glass Transit')
@@ -764,7 +764,7 @@ try {
       const relayOffered = await deckB.locator('.waveform-card').getByRole('button', { name: 'RELAY', exact: true }).count()
       const eyebrow = await deckB.locator('.deck-eyebrow').textContent()
       check('The YouTube deck falls back to the official embed', await deckB.locator('.youtube-stage').isVisible() && eyebrow.includes('YOUTUBE · EMBED FALLBACK'), eyebrow)
-      check('The fallback reason names the relay fault', /relay/i.test(reason) && !/engine could not start/.test(reason), reason)
+      check('The fallback reason names the relay', /relay/i.test(reason) && !/engine could not start/.test(reason), reason)
       check('The fallback offers RELAY', relayOffered === 1)
 
       const timeAtFallback = await page.locator('.deck-a .jog-center strong').textContent()
@@ -777,7 +777,7 @@ try {
       const cardDialog = page.getByRole('dialog', { name: 'Audio relay' })
       await cardDialog.waitFor()
       const cardAddress = await cardDialog.getByLabel('RELAY ADDRESS').inputValue()
-      check('RELAY opens the dialog with the project default address', /^https:\/\/[\w.-]+\.workers\.dev$/.test(cardAddress), cardAddress)
+      check('RELAY opens the dialog with the default address or none', cardAddress === '' || /^https:\/\/[\w.-]+\.workers\.dev$/.test(cardAddress), cardAddress)
       await page.keyboard.press('Escape')
       await cardDialog.waitFor({ state: 'detached' })
       check('No browser, console, or network errors', errors.length === 0, errors)
