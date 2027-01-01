@@ -17,10 +17,16 @@ const TYPES = {
 
 const server = createServer(async (request, response) => {
   const pathname = decodeURIComponent(new URL(request.url, 'http://x').pathname)
-  const file = path.join(root, pathname)
+  const target = path.join(root, pathname)
+  const directory = (await stat(target).catch(() => null))?.isDirectory()
+  // Netlify sends a directory to its path with a trailing slash, and serves its index.html there.
+  if (directory && !pathname.endsWith('/')) {
+    response.writeHead(301, { Location: `${pathname}/` })
+    return response.end()
+  }
+  const file = directory ? path.join(target, 'index.html') : target
   let body
   let type
-  let status = 200
   try {
     if (!(await stat(file)).isFile()) throw new Error('not a file')
     body = await readFile(file)
@@ -36,10 +42,9 @@ const server = createServer(async (request, response) => {
     'Cache-Control': 'public, max-age=0, must-revalidate',
   }
   if (pathname.endsWith('/files/wwit/manifest.webmanifest')) headers['Content-Type'] = 'application/manifest+json'
-  if (/\/files\/wwit\/assets\/[\w.-]+-[A-Za-z0-9_-]+\.(js|css|bin)$/.test(pathname) || /\/files\/wwit\/icons\/.*\.png$/.test(pathname)) {
-    headers['Cache-Control'] = 'public, max-age=31536000, immutable'
-  }
-  response.writeHead(status, headers)
+  if (pathname.startsWith('/files/wwit/assets/')) headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+  if (pathname.startsWith('/files/wwit/pyodide/')) headers['Cache-Control'] = 'public, max-age=86400'
+  response.writeHead(200, headers)
   response.end(body)
 })
 server.listen(port, '127.0.0.1', () => console.log(`Serving ${root} like the Netlify configuration at http://127.0.0.1:${port}`))
