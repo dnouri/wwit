@@ -141,23 +141,27 @@ A 15-minute limit bounds acquisition at about 345 MB of decoded stereo. The stre
 
 Chromium 156 and Brave 159 pass every check. Playwright's Firefox 162 passes the UI, relay, and acquisition checks and fails one playback reading: the audio-thread round trip has a median of 9 ms and peaks at 40 to 50 ms while a track installs, against a limit of 20 ms taken from Chromium. The reading is the same with a window and the real audio server. Decide whether it is a stall a listener would hear, and either reduce it or set a Firefox limit with a stated reason. The system Firefox 153.9.0 is checked through WebDriver BiDi for mount, demo playback, layouts, and a real video. Width emulation is not mobile audio certification. Safari, iOS, and Android are not tested.
 
-### 8. Offline support excludes YouTube
+### 8. A two-core machine stalls the page while a track loads
+
+On a machine with two cores, the segment that loads a track while another plays measures a playhead stall of 133 to 150 ms against the limit of 120 ms, and a frame gap of 100 ms. Reproduce it here with `taskset -c 0,1` on the playback check. On sixteen cores the same reading is 50 ms, the sampler's floor. The reading comes from the load's burst of work on the main thread and the analysis worker next to the audio thread. The sound itself was not measured there. The private repository's CI runner has two cores and runs the suite a second time when the first run fails; the first run's report is kept. The next step is to find the burst (the copy for analysis, the install, or the worker's start) and spread it.
+
+### 9. Offline support excludes YouTube
 
 The service worker precaches the application shell and does not precache the engine, its worker, the memory snapshot, or Pyodide. A page that loads demos or local files fetches none of them, and `verify-ui.mjs` asserts that. Offline, YouTube links fall back to the embed.
 
-### 9. Modal focus management is better, not finished
+### 10. Modal focus management is better, not finished
 
 The help and relay dialogs focus their first control, keep Tab inside, close on Escape and on the backdrop, and return focus to their trigger. This is tested for the relay dialog with Tab, Shift+Tab, Escape, and focus return. The help dialog shares the same hook but is not tested the same way, and neither has been used with a screen reader. The queue uses `inert` while closed and still needs the same review.
 
-### 10. YouTube integration needs manual network tests
+### 11. YouTube integration needs manual network tests
 
 CI never contacts YouTube. Manually test an embeddable video, a private or removed video, an embed-disabled video, a blocked iframe API, and playback-rate rejection. A broken embed must mark the deck and let Auto mix skip it without an uncaught exception.
 
-### 11. Development-only audit findings remain
+### 12. Development-only audit findings remain
 
 `npm audit --omit=dev` reports zero vulnerabilities. The full audit reports four moderate findings through Workbox's build-time dependency chain. Do not apply `npm audit fix --force` blindly.
 
-### 12. A runtime factory that never settles no longer conceals its worker (resolved)
+### 13. A runtime factory that never settles no longer conceals its worker (resolved)
 
 Forensics in the production build showed one idle worker left behind per stalled engine start (1, 2, 3 across three attempts, about 0.7 MB each): the library constructs its worker before it awaits the boot reply, and a fetch that never completes keeps that reply pending. The adapter now records the worker while the library constructs it, and a start watchdog, a replaced slot, or `dispose()` terminates it through the slot's `AbortSignal`. The repro is `tmp/forensics/repro.mjs` in the development checkout. When `@project516/yt-dlp-wasm` offers a signal or a handle before boot, prefer that over the wrapper.
 

@@ -44,6 +44,8 @@ The Firefox column stops at the sixth segment, because the check ends when the a
 
 The largest playhead jump of 0.157 s is the loop wrap in the controls segment, which is a deliberate jump back to the start of the loop.
 
+**A second reading on small machines.** With two cores, the segment that loads a track while another plays measures a playhead stall of 133 to 150 ms and a frame gap of 100 ms. The check reproduces it with `taskset -c 0,1`. The sound itself was not measured on two cores. A private repository's CI runner has two cores, so CI runs the suite a second time when the first run fails and keeps both reports.
+
 **The one open reading.** In Firefox, the audio thread takes longer to answer than in Chromium and Brave: a median of 9 ms, and up to 50 ms while another deck installs a track. The reading stayed the same with a window and the machine's real audio server, so it is not an artifact of the headless mode. Part of it is how often Firefox's audio thread handles messages. Part may be a real stall while a track is installed. The check fails on Firefox at the 20 ms limit, and the limit stays, because the limit describes what a listener could hear. If you can separate the two causes, or reduce the stall, that is the next fix.
 
 ## Sample-level audio
