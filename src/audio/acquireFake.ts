@@ -11,7 +11,8 @@ const BYTES = SECONDS * SAMPLE_RATE * 2
 
 // The same 120 BPM pulse train scripts/verify-playback.mjs feeds through the file queue, as a mono WAV.
 let fixture: Uint8Array<ArrayBuffer> | null = null
-function pulseWav(): Uint8Array<ArrayBuffer> {
+// A second of audio at a time, with a pause between, so the page keeps drawing frames while the fixture is made.
+async function pulseWav(): Promise<Uint8Array<ArrayBuffer>> {
   if (fixture) return fixture
   const view = new DataView(new ArrayBuffer(44 + BYTES))
   const text = (offset: number, value: string) => { for (let i = 0; i < value.length; i += 1) view.setUint8(offset + i, value.charCodeAt(i)) }
@@ -27,11 +28,14 @@ function pulseWav(): Uint8Array<ArrayBuffer> {
   view.setUint16(34, 16, true)
   text(36, 'data')
   view.setUint32(40, BYTES, true)
-  for (let i = 0; i < BYTES / 2; i += 1) {
-    const time = i / SAMPLE_RATE
-    const pulse = 0.8 * Math.exp(-65 * (time % 0.5)) * Math.sin(2 * Math.PI * 80 * time)
-    const pilot = 0.08 * Math.sin(2 * Math.PI * 440 * time)
-    view.setInt16(44 + i * 2, Math.round(32767 * (pulse + pilot)), true)
+  for (let start = 0; start < BYTES / 2; start += SAMPLE_RATE) {
+    for (let i = start; i < Math.min(BYTES / 2, start + SAMPLE_RATE); i += 1) {
+      const time = i / SAMPLE_RATE
+      const pulse = 0.8 * Math.exp(-65 * (time % 0.5)) * Math.sin(2 * Math.PI * 80 * time)
+      const pilot = 0.08 * Math.sin(2 * Math.PI * 440 * time)
+      view.setInt16(44 + i * 2, Math.round(32767 * (pulse + pilot)), true)
+    }
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0))
   }
   fixture = new Uint8Array(view.buffer)
   return fixture
@@ -74,7 +78,7 @@ export function createFakeRuntime(mode: FakeMode): YouTubeRuntime {
       }
       await pause(span / 4)
       if (mode === 'fail:decode') return { bytes: new Uint8Array(2048), mimeType: 'audio/mp4' }
-      return { bytes: pulseWav(), mimeType: 'audio/wav' }
+      return { bytes: await pulseWav(), mimeType: 'audio/wav' }
     },
     terminate() {
       alive = false
