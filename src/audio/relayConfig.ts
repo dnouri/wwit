@@ -73,7 +73,9 @@ export function saveRelayConfig(config: RelayConfig | null): boolean {
 
 /** A label for the interface. The key is deliberately not part of it. */
 export function relayLabel(config: RelayConfig): string {
-  return config.url.startsWith('/') ? 'THIS MACHINE' : new URL(config.url).host
+  if (config.url.startsWith('/')) return 'THIS MACHINE'
+  const host = new URL(config.url).host
+  return host === location.host ? 'THIS SITE' : host
 }
 
 export async function probeRelay(config: RelayConfig, signal?: AbortSignal): Promise<RelayProbe> {

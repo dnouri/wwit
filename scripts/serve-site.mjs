@@ -2,7 +2,8 @@ import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 
-// A static server for a website folder that behaves like the Netlify configuration the site ships:
+// A static server for a website folder that behaves like the Netlify configuration the site ships, including the
+// rewrite of /ytdlp-proxy to the relay function when the website has one:
 // it answers any path without a file with the site's index.html at status 200, sends the headers the
 // configuration sets for WWIT, and gives scripts, manifests, and WebAssembly their Netlify types.
 // Usage: node scripts/serve-site.mjs <website root> [port]
@@ -15,8 +16,20 @@ const TYPES = {
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8',
 }
 
+// Netlify's configuration rewrites /ytdlp-proxy to the function that runs the relay.
+const functionEntry = path.join(root, 'netlify', 'functions', 'wwit-relay', 'index.mjs')
+const bodyOf = (request) => new Promise((resolve) => { const chunks = []; request.on('data', (c) => chunks.push(c)); request.on('end', () => resolve(Buffer.concat(chunks))) })
+
 const server = createServer(async (request, response) => {
   const pathname = decodeURIComponent(new URL(request.url, 'http://x').pathname)
+  if (pathname === '/ytdlp-proxy' && (await stat(functionEntry).catch(() => null))) {
+    const { default: handler } = await import(functionEntry)
+    const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await bodyOf(request)
+    const answered = await handler(new Request(`http://127.0.0.1:${port}${request.url}`, { method: request.method, headers: request.headers, body }))
+    response.writeHead(answered.status, Object.fromEntries(answered.headers))
+    response.end(Buffer.from(await answered.arrayBuffer()))
+    return
+  }
   const target = path.join(root, pathname)
   const directory = (await stat(target).catch(() => null))?.isDirectory()
   // Netlify sends a directory to its path with a trailing slash, and serves its index.html there.
