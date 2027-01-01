@@ -21,7 +21,8 @@ const server = createServer(async (request, response) => {
   const directory = (await stat(target).catch(() => null))?.isDirectory()
   // Netlify sends a directory to its path with a trailing slash, and serves its index.html there.
   if (directory && !pathname.endsWith('/')) {
-    response.writeHead(301, { Location: `${pathname}/` })
+    // Netlify keeps the query string on that redirect.
+    response.writeHead(301, { Location: `${pathname}/${new URL(request.url, 'http://x').search}` })
     return response.end()
   }
   const file = directory ? path.join(target, 'index.html') : target

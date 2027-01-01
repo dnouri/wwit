@@ -34,6 +34,7 @@ const unrelated = existing.length && !(await stat(release).catch(() => null)) &&
 if (unrelated) throw new Error(`${destination} holds files that are not a WWIT release; empty it or choose another folder.`)
 
 const built = await filesUnder(source)
+const sizes = Object.fromEntries(await Promise.all(built.map(async (file) => [path.normalize(file), (await stat(path.join(source, file))).size])))
 const keep = new Set([...built.map((file) => path.normalize(file)), 'release.json'])
 let removed = 0
 for (const file of existing) {
@@ -48,5 +49,6 @@ const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).tri
 const dirty = execFileSync('git', ['status', '--porcelain', '--', 'src', 'index.html', 'vite.config.ts', 'public', 'package.json', 'package-lock.json'], { encoding: 'utf8' }).trim().length > 0
 const html = await readFile(path.join(destination, 'index.html'), 'utf8')
 const entry = html.match(/assets\/index-[\w-]+\.js/)?.[0]
-await writeFile(release, JSON.stringify({ name: 'WWIT', source: 'https://github.com/dnouri/wwit', commit: sha, dirty, builtAt: new Date().toISOString(), entry }, null, 2) + '\n')
+// The file list lets a deployment check prove that every file of the release arrived with its full size.
+await writeFile(release, JSON.stringify({ name: 'WWIT', source: 'https://github.com/dnouri/wwit', commit: sha, dirty, builtAt: new Date().toISOString(), entry, files: sizes }, null, 2) + '\n')
 console.log(`Deployed ${built.length} files to ${destination} from commit ${sha}${dirty ? ' with uncommitted changes' : ''}. Removed ${removed} stale files.`)

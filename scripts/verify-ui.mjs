@@ -190,6 +190,20 @@ try {
   check('No resource returns an HTTP error', report.httpErrors.length === 0, report.httpErrors)
   check('No uncaught browser exception occurs', report.pageErrors.length === 0, report.pageErrors)
   check('No application request fails', report.requestFailures.length === 0, report.requestFailures)
+
+  // A static release records its files. Prove each one arrived with its full size, because a host with a
+  // catch-all rewrite answers a missing file with the site's page at status 200.
+  const base = `${target.replace(/\/?$/, '/')}`
+  const release = await fetch(new URL('release.json', base)).then((response) => (response.ok ? response.json() : null)).catch(() => null)
+  if (release?.files) {
+    const wrong = []
+    for (const [file, bytes] of Object.entries(release.files)) {
+      const response = await fetch(new URL(file, base))
+      const length = Number(response.headers.get('content-length')) || (await response.arrayBuffer()).byteLength
+      if (!response.ok || length !== bytes) wrong.push(`${file}: status ${response.status}, ${length} of ${bytes} bytes`)
+    }
+    check('Every file of the release is served with its full size', wrong.length === 0, wrong)
+  }
   report.pass = true
 } catch (error) {
   report.failure = error instanceof Error ? error.message : String(error)

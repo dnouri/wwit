@@ -21,7 +21,7 @@ First, get the code and start the development server:
 	npm run dev
 ```
 
-Open `http://localhost:3000`. You will see two empty decks, a mixer between them, and a queue that already holds *The World Is Yours*.
+Open `http://localhost:3000`. You will see two empty decks and a mixer between them. The **QUEUE** button shows that one track is waiting: *The World Is Yours*.
 
 Now load the two demo loops. Click **TRY DEMO SET**. The loops appear on the two decks, each with its real waveform and its tempo: 120 BPM on deck A and 126 BPM on deck B.
 
@@ -35,7 +35,7 @@ Then press **MIX NOW**. Deck A fades out and deck B starts on a beat, with the c
 
 WWIT can play the audio of a YouTube video as if it were a file, with the waveform, the tempo, key lock, loops, EQ, and beat sync. A YouTube player alone would give you none of that, because it does not hand its sound to the mixer. So WWIT fetches the audio stream of the video itself, inside your browser, and plays it through the same engine as your files.
 
-The queue already holds *The World Is Yours*. Press the **B** button next to it to load it on deck B. The deck shows what it is doing: it checks the relay, starts the engine, reads the video's details, downloads the audio, decodes it, and prepares the deck.
+Click **QUEUE**. The list holds *The World Is Yours*. Press the **B** button next to it to load it on deck B. The deck shows what it is doing: it checks the relay, starts the engine, reads the video's details, downloads the audio, decodes it, and prepares the deck.
 
 <img src="docs/screenshots/youtube-loading.png" alt="Deck B downloading the audio of The World Is Yours, with the video's real title" width="100%">
 
@@ -43,7 +43,7 @@ On this machine the whole process takes about 15 seconds for a four-minute song.
 
 <img src="docs/screenshots/youtube-ready.png" alt="Deck B playing the audio of The World Is Yours with its waveform and tempo" width="100%">
 
-The queue takes any YouTube link. Click **QUEUE**, paste a link into the address field, and click **ADD LINKS**.
+The queue takes any YouTube link. Click **QUEUE**, paste a link into the address field, and click **ADD TO QUEUE**.
 
 ### The relay
 
