@@ -36,6 +36,8 @@ npm run verify:audio        # the engine's output samples, in Chromium
 npm run verify:firefox      # the system Firefox through WebDriver BiDi; LIVE=1 adds a real video
 npm run verify:standalone   # the Node relay with no Cloudflare Worker, with and without TLS
 npm run verify:live         # real YouTube through the engine; needs the network, not part of npm test
+npm run deploy:static -- <dir>  # build and copy dist/ into a static host's folder, with release.json
+npm run serve:static -- <website root> [port]  # serve a website folder the way its Netlify configuration does
 ```
 
 `npm test` runs `scripts/verify-ui.mjs`, `verify-relay.mjs`, `verify-acquisition.mjs`, and `verify-playback.mjs` against one preview. For a hosted or separately started deployment:

@@ -22,7 +22,9 @@
     "verify:live": "node scripts/verify-live.mjs",
     "verify:audio": "node scripts/verify-audio.mjs",
     "test": "npm run build && node scripts/verify-local.mjs",
-    "verify:firefox": "node scripts/verify-firefox.mjs"
+    "verify:firefox": "node scripts/verify-firefox.mjs",
+    "deploy:static": "node scripts/deploy-static.mjs",
+    "serve:static": "node scripts/serve-site.mjs"
   },
   "dependencies": {
     "@project516/yt-dlp-wasm": "0.9.5",

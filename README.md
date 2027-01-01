@@ -88,6 +88,14 @@ WWIT is a static site. Build it and put the `dist/` folder on any web server:
 
 Deploy the whole folder. It includes `pyodide/` (13 MB), which loads only when a YouTube link reaches a deck, and the hashed files under `assets/`. Add a relay for YouTube links; the page needs `https://` to talk to a relay on another machine. [Running the relay](docs/running-the-relay.md) explains the Node relay, TLS, the access key, and Cloudflare Workers.
 
+To copy a build into a folder of a website, run:
+
+```sh
+	npm run deploy:static -- ../danielnouri-www/files/wwit
+```
+
+The script builds, replaces the folder's contents with the new build, and writes a `release.json` with the commit it came from. `npm run serve:static -- ../danielnouri-www 4398` then serves that website the way its Netlify configuration does, so you can check the deployment before you publish it.
+
 ## What stays where
 
 - Your files never leave your machine. WWIT decodes and analyzes them in the browser.
