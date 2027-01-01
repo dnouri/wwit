@@ -66,7 +66,7 @@ WWIT finds its relay in this order:
 2. The address given when WWIT was built (`VITE_YTDLP_PROXY_URL`).
 3. `/ytdlp-proxy` on the same site, when the site runs on your own computer. This is what `npm run dev` and `npm run preview` provide.
 
-A site on the web has no relay until you add one. [Running the relay](running-the-relay.md) shows how, with the Node program in this repository or with Cloudflare Workers.
+WWIT also comes with a relay that the project runs on Cloudflare Workers for everyone, so a copy on the web loads YouTube audio with no setup. A visitor who prefers another relay enters it in the **RELAY** dialog, and a website can run its own relay next to the app. [Running the relay](running-the-relay.md) shows how, with the Node program in this repository or with Cloudflare Workers.
 
 ## What each kind of deck can do
 
@@ -112,7 +112,7 @@ docs/                        This page, the relay guide, verification, screensho
 
 Files are decoded and analyzed on your device and are never uploaded. WWIT has no account, no backend of its own, and no tracking code.
 
-For a YouTube link, the video's address and YouTube's requests for it pass through your relay. Whoever runs the relay can see which videos you load, and YouTube sees the relay's address instead of yours.
+For a YouTube link, the video's address and YouTube's requests for it pass through a relay: by default the one the project runs, or the one you set. Whoever runs the relay can see which videos you load, and YouTube sees the relay's address instead of yours.
 
 The relay address, its access key, the tempo strategy, the fixed tempo, the transition length, and the tempo-change preference are stored in your browser. Loaded tracks and the decks are not. YouTube audio is not kept for offline use.
 

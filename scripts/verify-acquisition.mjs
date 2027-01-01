@@ -313,6 +313,7 @@ async function relaySettings(check, entry) {
   // A relay the page falls back to is the one of this machine, the one given when the site was built, or none.
   const allowedFallback = (value) => value === '' || (value === '/ytdlp-proxy' && loopback) || (!!seeded && value === seeded)
     || (/^https?:\/\//.test(value) && new URL(value).host === pageHost && (value.startsWith('https://') || loopback))
+    || /^https:\/\/[\w.-]+\.workers\.dev$/.test(value)
   const labelOf = (value) => value.startsWith('/') ? 'THIS MACHINE' : new URL(value).host === pageHost ? 'THIS SITE' : new URL(value).host
 
   const trigger = deck.getByRole('button', { name: 'RELAY', exact: true })

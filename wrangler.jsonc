@@ -1,0 +1,11 @@
+{
+	// The project's relay for everyone. Deploy it with `npm run deploy:relay` after `npx wrangler login`.
+	"name": "wwit-relay",
+	"main": "server/worker.mjs",
+	"compatibility_date": "2026-01-01",
+	"workers_dev": true,
+	"vars": {
+		// Pages of the website may call it. Other hosts run their own relay; see docs/running-the-relay.md.
+		"ALLOWED_ORIGINS": "https://danielnouri.org"
+	}
+}

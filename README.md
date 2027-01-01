@@ -47,9 +47,9 @@ The queue takes any YouTube link. Click **QUEUE**, paste a link into the address
 
 ### The relay
 
-Your browser cannot fetch audio from YouTube directly, because YouTube answers only its own pages. WWIT sends its requests through a small program called a relay, which forwards them to YouTube and nothing else. The development server and `npm run preview` start a relay for you, so links work on your own machine with no more setup.
+Your browser cannot fetch audio from YouTube directly, because YouTube answers only its own pages. WWIT sends its requests through a small program called a relay, which forwards them to YouTube and nothing else. WWIT comes with a relay that the project runs for everyone, so links work with no setup. Whoever runs a relay can see which videos you load through it, and YouTube sees the relay's address instead of yours. If you prefer a relay of your own, enter it under **RELAY**. [Running the relay](docs/running-the-relay.md) shows how.
 
-If you put WWIT on a website, add a relay next to it. You can run the one included, in Node, on any machine, or host it on Cloudflare Workers. [Running the relay](docs/running-the-relay.md) walks you through both.
+If you put WWIT on another website, it uses the project's relay too, and visitors can enter their own under **RELAY**. A website can also run its own relay next to the app, in Node or as a Cloudflare Worker. [Running the relay](docs/running-the-relay.md) walks you through both.
 
 When WWIT has no relay, or YouTube will not hand over the audio, the deck shows the video in YouTube's own player instead, states the reason, and offers **RETRY** and **RELAY** buttons. The video plays with the controls YouTube gives, but without the waveform, tempo, key lock, and EQ.
 
@@ -96,13 +96,13 @@ To copy a build into a folder of a website, run:
 
 The script builds, replaces the folder's contents with the new build, and writes a `release.json` with the commit it came from. `npm run serve:static -- ../danielnouri-www 4398` then serves that website the way its Netlify configuration does, so you can check the deployment before you publish it.
 
-To run the checks against a deployment, set `TARGET_URL` to its address. A hosted site has no relay of its own, so the checks that use the stand-in engine also need a relay address to start them: set `SEED_RELAY` to any address, such as `https://relay.example`.
+To run the checks against a deployment, set `TARGET_URL` to its address. To check the page as it behaves with a relay of your choosing, set `SEED_RELAY` to that address.
 
 ## What stays where
 
 - Your files never leave your machine. WWIT decodes and analyzes them in the browser.
 - There is no account, no database, and no tracking code.
-- For a YouTube link, WWIT sends the video's address, and YouTube's requests for it, through your relay. The relay can see which videos you load. YouTube sees the relay's address instead of yours.
+- For a YouTube link, WWIT sends the video's address, and YouTube's requests for it, through a relay. By default that is the relay the project runs; if you set your own, it is that one. Whoever runs the relay can see which videos you load. YouTube sees the relay's address instead of yours.
 - The relay access key, the tempo settings, and the relay address are the only things WWIT keeps in your browser. Reload the page and the decks are empty again.
 
 ## How it works

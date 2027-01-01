@@ -48,11 +48,17 @@ export function readSavedRelayConfig(): RelayConfig | undefined {
   }
 }
 
+// The relay the project runs for everyone, so a hosted copy of WWIT loads YouTube audio before any setup.
+// A visitor who sets another relay under RELAY stops using it.
+export const DEFAULT_RELAY_URL = 'https://wwit-relay.example-workers-subdomain.workers.dev'
+
 function fallbackRelayConfig(): RelayConfig | undefined {
   const result = validateRelayText(import.meta.env.VITE_YTDLP_PROXY_URL ?? '', import.meta.env.VITE_YTDLP_PROXY_KEY ?? '')
   if (result.ok) return result.config
   // `npm run dev` and `npm run preview` mount a relay at this path.
-  return isLoopbackHost(location.hostname) ? { url: '/ytdlp-proxy' } : undefined
+  if (isLoopbackHost(location.hostname)) return { url: '/ytdlp-proxy' }
+  const fallback = validateRelayText(DEFAULT_RELAY_URL)
+  return fallback.ok ? fallback.config : undefined
 }
 
 export function readRelayConfig(): RelayConfig | undefined {

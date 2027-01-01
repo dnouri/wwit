@@ -2,6 +2,19 @@
 
 WWIT is a static site, but YouTube audio acquisition needs a small relay that forwards requests to a fixed allowlist of YouTube hosts. Local files and the demo set need no relay; without one, YouTube links fall back to the official embed. Run the relay on the same machine as the static site, or on another machine, and point the app's **RELAY** dialog at it.
 
+## The project's relay for everyone
+
+WWIT ships with the address of a relay that the project runs on Cloudflare Workers. It is the `DEFAULT_RELAY_URL` in `src/audio/relayConfig.ts`, and every copy of the site that has no relay of its own uses it. Pages of `https://danielnouri.org` may call it, and nothing else may, as `wrangler.jsonc` sets.
+
+To publish it after a change, sign in to Cloudflare once and deploy:
+
+```sh
+	npx wrangler login
+	npm run deploy:relay
+```
+
+Cloudflare's free plan limits how many requests a worker may serve in a day. When the limit is reached, the deck says the relay could not be reached, and a visitor can enter a relay of their own under **RELAY**.
+
 ## Run the Node relay on a home machine
 
 1. Install Node.js 20.19 or later (or 22.12 or later) and run `npm ci` in a checkout of this project.

@@ -24,7 +24,8 @@
     "test": "npm run build && node scripts/verify-local.mjs",
     "verify:firefox": "node scripts/verify-firefox.mjs",
     "deploy:static": "node scripts/deploy-static.mjs",
-    "serve:static": "node scripts/serve-site.mjs"
+    "serve:static": "node scripts/serve-site.mjs",
+    "deploy:relay": "npx wrangler@4 deploy"
   },
   "dependencies": {
     "@project516/yt-dlp-wasm": "0.9.5",
