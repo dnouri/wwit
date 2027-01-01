@@ -96,6 +96,8 @@ To copy a build into a folder of a website, run:
 
 The script builds, replaces the folder's contents with the new build, and writes a `release.json` with the commit it came from. `npm run serve:static -- ../danielnouri-www 4398` then serves that website the way its Netlify configuration does, so you can check the deployment before you publish it.
 
+To run the checks against a deployment, set `TARGET_URL` to its address. A hosted site has no relay of its own, so the checks that use the stand-in engine also need a relay address to start them: set `SEED_RELAY` to any address, such as `https://relay.example`.
+
 ## What stays where
 
 - Your files never leave your machine. WWIT decodes and analyzes them in the browser.

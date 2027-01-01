@@ -143,6 +143,15 @@ export function watchErrors(page, { ignore = () => false } = {}) {
   return errors
 }
 
+/**
+ * A hosted deployment has no relay of its own, and without one the fake engine never starts. `SEED_RELAY`
+ * saves that address as the page's relay before every load, so the checks can run against any deployment.
+ */
+export async function seedRelay(context) {
+  const relay = process.env.SEED_RELAY
+  if (relay) await context.addInitScript((url) => localStorage.setItem('wwit-youtube-relay', JSON.stringify({ url })), relay)
+}
+
 export async function addYouTubeLink(page, url) {
   await page.locator('.queue-nav-button').click()
   await page.locator('#youtube-links').fill(url)

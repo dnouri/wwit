@@ -46,7 +46,7 @@ npm run serve:static -- <website root> [port]  # serve a website folder the way 
 TARGET_URL=https://example.test npm run verify:ui
 ```
 
-`BROWSER=chromium|brave|firefox` runs a browser check on that engine (`firefox` is Playwright's own Gecko build; `HEADED=1` opens a window). `BROWSER_PATH` and `CHROMIUM_PATH` override the executable. `UI_RESULTS_DIR` changes the report directory. `PREVIEW_PORT` changes the port that `npm test` and the scripts that start their own preview use. A script started directly reads `TARGET_URL` and otherwise expects a preview on `http://127.0.0.1:4173`. `YOUTUBE_URL` picks the video for `verify:live`. On a shared machine, set `PREVIEW_PORT`; the preview now checks that the port answers with this app before a check uses it.
+`SEED_RELAY=<address>` saves that relay in the page before every check, which a hosted deployment needs because it has no relay of its own. `BROWSER=chromium|brave|firefox` runs a browser check on that engine (`firefox` is Playwright's own Gecko build; `HEADED=1` opens a window). `BROWSER_PATH` and `CHROMIUM_PATH` override the executable. `UI_RESULTS_DIR` changes the report directory. `PREVIEW_PORT` changes the port that `npm test` and the scripts that start their own preview use. A script started directly reads `TARGET_URL` and otherwise expects a preview on `http://127.0.0.1:4173`. `YOUTUBE_URL` picks the video for `verify:live`. On a shared machine, set `PREVIEW_PORT`; the preview now checks that the port answers with this app before a check uses it.
 
 CI runs lint, the browser checks, and the production dependency audit on Node 20. Do not make CI weaker to conceal a failure.
 

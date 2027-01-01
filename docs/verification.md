@@ -77,10 +77,19 @@ The first video in the queue, *The World Is Yours* (248 s), loaded in 15.6 s in 
 
 `npm run verify:standalone` passes 50 checks in five scenarios: the relay as a Node program on your own machine with the page's probe answered through it, the access key accepted and rejected, TLS in front through a local HTTPS proxy (with the test certificate accepted by the browser for the test), a static site with no relay at all where a YouTube link falls back to the player and the demos still play, and a relay given at build time. Nothing in `src/` refers to Cloudflare. The Worker entry in `server/worker.mjs` is one more way to run the same relay.
 
+## The deployment at danielnouri.org/files/wwit
+
+The same build is deployed as a static folder on a website and checked at its real address. `verify:ui` passes 63 of 63 there and proves every file of the release arrives with its full size. With `SEED_RELAY` set, `verify:acquisition` passes 183 of 183 and `verify:playback` passes 14 of 14 segments (worst frame gap 50 ms, longest long task 55 ms, audio-thread round trip 2.3 ms, while another project's tests loaded the machine).
+
+Three more things were checked there by hand, with a script that records its readings. Without a relay, the deck shows the official YouTube player, which loads on the real address and reports the song's title. After the service worker has taken control of the page, an offline reload mounts the app and plays a demo. With a relay on the checking machine and the browser's permission to reach the local network granted, the real engine loaded the Nas track through that relay from the public page: 248.3 s, playing with a live meter, in 47 s on that run.
+
+Chrome asks for that permission with a prompt the first time a public page calls a relay on your own machine. An automated browser that is not given the permission gets "The relay could not be reached from this browser", which is the message a visitor sees who has not yet allowed it.
+
 ## Not verified
 
 - Safari, iOS, and Android.
 - A deployed Cloudflare Worker, and the relay behind TLS on another machine. The TLS path was exercised locally.
 - Whether the Firefox audio-thread reading is a stall a listener would hear.
 - A link preview of `og.png` on a real chat or social service.
+- Firefox and Safari behavior for a public page that calls a relay on the visitor's own machine.
 - The main-thread task of about 85 ms when a long track becomes ready. It is measured, not removed.

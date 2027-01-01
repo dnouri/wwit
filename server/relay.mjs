@@ -85,6 +85,8 @@ export function createRelayHandler({ allowedOrigins = ['*'], accessKey, allowedH
 
     if (request.method === 'OPTIONS') {
       if (!originAllowed(origin)) return plain(403, 'Origin not allowed', headers)
+      // A public page that calls a relay on the visitor's own machine asks permission first; the answer permits it.
+      const privateNetwork = request.headers.get('Access-Control-Request-Private-Network') === 'true'
       return new Response(null, {
         status: 204,
         headers: {
@@ -92,6 +94,7 @@ export function createRelayHandler({ allowedOrigins = ['*'], accessKey, allowedH
           'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
           'Access-Control-Allow-Headers': ALLOWED_REQUEST_HEADERS,
           'Access-Control-Max-Age': '86400',
+          ...(privateNetwork && { 'Access-Control-Allow-Private-Network': 'true' }),
         },
       })
     }

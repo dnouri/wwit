@@ -104,6 +104,12 @@ try {
   const fromPage = await proxied(relayBase, `${upstreamBase}/file`, { Origin: 'https://party.example' })
   await fromPage.arrayBuffer()
   check('A proxied response exposes the protocol headers to the page', fromPage.headers.get('access-control-allow-origin') === 'https://party.example' && /^X-Ytdlp-Status, X-Ytdlp-Reason, X-Ytdlp-Response-Headers$/.test(fromPage.headers.get('access-control-expose-headers')), Object.fromEntries(fromPage.headers))
+  // A page on a public site that calls a relay on the visitor's own machine sends this preflight.
+  const privateNetwork = await fetch(relayUrl(relayBase, `${upstreamBase}/file`), { method: 'OPTIONS', headers: { Origin: 'https://party.example', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Private-Network': 'true' } })
+  check('A preflight that asks for the private network is granted', privateNetwork.status === 204 && privateNetwork.headers.get('access-control-allow-private-network') === 'true', Object.fromEntries(privateNetwork.headers))
+  const ordinary = await fetch(relayUrl(relayBase, `${upstreamBase}/file`), { method: 'OPTIONS', headers: { Origin: 'https://party.example', 'Access-Control-Request-Method': 'GET' } })
+  check('A preflight without the request does not send the grant', ordinary.headers.get('access-control-allow-private-network') === null)
+
   const foreign = await fetch(relayUrl(relayBase, `${upstreamBase}/file`), { method: 'OPTIONS', headers: { Origin: 'https://evil.example' } })
   const foreignGet = await proxied(relayBase, `${upstreamBase}/file`, { Origin: 'https://evil.example' })
   await foreignGet.arrayBuffer()

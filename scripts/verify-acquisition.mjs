@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addYouTubeLink, launchBrowser, overflowReport, pulseFixture, screenshot, stubYouTube, watchErrors, writeReport, YOUTUBE_HOSTS } from './lib.mjs'
+import { addYouTubeLink, launchBrowser, overflowReport, pulseFixture, screenshot, seedRelay, stubYouTube, watchErrors, writeReport, YOUTUBE_HOSTS } from './lib.mjs'
 
 const target = process.env.TARGET_URL || 'http://127.0.0.1:4173'
 const report = { target, pass: false, scenarios: [], screenshots: [] }
@@ -28,6 +28,7 @@ async function run(name, body) {
 async function open(mode, { width = 1440, height = 1000, ignore } = {}) {
   const context = await browser.newContext({ viewport: { width, height } })
   await stubYouTube(context)
+  await seedRelay(context)
   const page = await context.newPage()
   const errors = watchErrors(page, { ignore })
   const requests = []
@@ -305,9 +306,16 @@ async function relaySettings(check, entry) {
   await page.waitForFunction(() => window.__wwitTest().b.playback === 'embed', undefined, { timeout: 15000 })
   const deck = deckOf(page)
   check('A relay fault names the remedy', /Check the relay address and key/.test(await deck.locator('.waveform-card p').textContent()), await deck.locator('.waveform-card p').textContent())
-  check('The queue strip shows the relay in use', (await page.locator('.relay-strip').textContent()).includes('RELAY · THIS MACHINE'), await page.locator('.relay-strip').textContent())
+  // On this machine the app uses its own relay; a hosted deployment shows the seeded relay's host instead.
+  const seeded = process.env.SEED_RELAY
+  const sameSite = seeded && new URL(seeded, target).host === new URL(target).host
+  // The implicit relay exists only when the page itself is served from this machine.
+  const defaultRelay = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(target).hostname) ? '/ytdlp-proxy' : ''
+  const inUse = seeded && !sameSite ? new URL(seeded, target).host : 'THIS MACHINE'
+  check('The queue strip shows the relay in use', (await page.locator('.relay-strip').textContent()).includes(`RELAY · ${inUse}`), await page.locator('.relay-strip').textContent())
 
   const trigger = deck.getByRole('button', { name: 'RELAY', exact: true })
+  const savedBefore = await page.evaluate(() => localStorage.getItem('wwit-youtube-relay'))
   await trigger.click()
   const dialog = page.getByRole('dialog', { name: 'Audio relay' })
   await dialog.waitFor()
@@ -316,7 +324,7 @@ async function relaySettings(check, entry) {
   check('Relay inputs use a cyan focus ring', await page.locator('.relay-field input').first().evaluate((element) => getComputedStyle(element).outlineColor === 'rgb(0, 229, 255)' && getComputedStyle(element).outlineOffset === '2px'))
   const address = dialog.getByLabel('RELAY ADDRESS')
   const key = dialog.getByLabel(/ACCESS KEY/)
-  check('The relay currently in use is prefilled', await address.inputValue() === '/ytdlp-proxy', await address.inputValue())
+  check('The relay currently in use is prefilled', await address.inputValue() === (seeded || '/ytdlp-proxy'), await address.inputValue())
 
   await address.fill('ftp://relay.example')
   await dialog.getByRole('button', { name: 'TEST RELAY' }).click()
@@ -340,7 +348,7 @@ async function relaySettings(check, entry) {
 
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
-  check('Escape closes the dialog without saving', await page.evaluate(() => localStorage.getItem('wwit-youtube-relay')) === null)
+  check('Escape closes the dialog without saving', await page.evaluate(() => localStorage.getItem('wwit-youtube-relay')) === savedBefore)
   check('Focus returns to the button that opened the dialog', (await activeLabel(page)) === 'RELAY', await activeLabel(page))
 
   await trigger.click()
@@ -359,7 +367,7 @@ async function relaySettings(check, entry) {
   check('Opening Relay from Queue closes the first modal', await page.locator('.queue-panel').isHidden() && await page.locator('[aria-modal="true"]:visible').count() === 1)
   check('The dialog reopens on the saved relay', await address.inputValue() === 'http://127.0.0.1:8787/ytdlp-proxy' && await key.inputValue() === 's3cret-key')
   await dialog.getByRole('button', { name: 'CLEAR' }).click()
-  check('CLEAR removes the saved relay and falls back to the default', await page.evaluate(() => localStorage.getItem('wwit-youtube-relay')) === null && await address.inputValue() === '/ytdlp-proxy')
+  check('CLEAR removes the saved relay and falls back to the default', await page.evaluate(() => localStorage.getItem('wwit-youtube-relay')) === null && await address.inputValue() === defaultRelay)
   for (let step = 0; step < 8; step += 1) { await page.keyboard.press('Tab'); assert.ok(await inside(), `Tab left Relay opened from Queue at step ${step}`) }
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })

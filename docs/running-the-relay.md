@@ -29,6 +29,12 @@ WWIT is a static site, but YouTube audio acquisition needs a small relay that fo
 
 The standalone Node relay accepts the request at any path; `/ytdlp-proxy` is the path used by `npm run dev` and `npm run preview`. The app requires `https://` for a relay on any host other than `localhost` or `127.0.0.1`.
 
+## A relay on your own machine and a public site
+
+When WWIT is served from a public address such as `https://example.com` and the relay runs on your own computer, the browser treats the relay as part of your local network and asks for permission before the page may talk to it. Chrome shows a prompt that the site wants to reach devices on your local network. Allow it, and the relay works. The relay answers the permission request that browsers send for this case, so no further setup is needed.
+
+Without that permission the deck says the relay could not be reached. Check the page's permissions for the site in the browser's address bar.
+
 ## Put Caddy or nginx in front for TLS
 
 WWIT rejects `http://` relays on other machines, so give the relay a TLS name. Terminate TLS at Caddy or nginx on port 443 and forward to the plain relay on `127.0.0.1:8787`. Both proxies pass the `Origin`, `X-Ytdlp-Headers`, and `X-Ytdlp-Key` request headers through to the relay by default; keep them intact.

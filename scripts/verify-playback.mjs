@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   addYouTubeLink, audioProbeReport, installAudioProbe, installSampler, launchBrowser, markAudioProbe, proveAudioProbe,
-  pulseFixture, stubYouTube, timingChecks, watchErrors, writeReport,
+  pulseFixture, seedRelay, stubYouTube, timingChecks, watchErrors, writeReport,
 } from './lib.mjs'
 
 const target = new URL(process.env.TARGET_URL || 'http://127.0.0.1:4173')
@@ -25,6 +25,7 @@ const pageErrors = []
 async function newPage() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
   await stubYouTube(context)
+  await seedRelay(context)
   const page = await context.newPage()
   pageErrors.push(watchErrors(page))
   await page.goto(target.href)

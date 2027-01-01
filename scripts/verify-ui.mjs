@@ -198,8 +198,9 @@ try {
   if (release?.files) {
     const wrong = []
     for (const [file, bytes] of Object.entries(release.files)) {
+      // The decoded length, because a host may send the file compressed and `content-length` then counts the compression.
       const response = await fetch(new URL(file, base))
-      const length = Number(response.headers.get('content-length')) || (await response.arrayBuffer()).byteLength
+      const length = (await response.arrayBuffer()).byteLength
       if (!response.ok || length !== bytes) wrong.push(`${file}: status ${response.status}, ${length} of ${bytes} bytes`)
     }
     check('Every file of the release is served with its full size', wrong.length === 0, wrong)
