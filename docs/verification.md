@@ -2,7 +2,7 @@
 
 WWIT is checked by scripts you can run yourself. Each one writes a report under `test-results-local/` (or under `UI_RESULTS_DIR`), and each one fails with a message that quotes what it measured next to its limit. This page lists the checks and the numbers of the last complete round, so you know what a pass means.
 
-The last round ran on Node 26.13.1, on one machine, once per browser: Chromium 156, Brave 159, Playwright's Firefox 162, and the system Firefox 153.9. The Chromium numbers were the same in earlier rounds on this tree. One run per browser is not a distribution. Treat the numbers as what this machine did, not as a guarantee.
+The last round ran on Node 26.13.1, on one machine, once per browser: Chromium 156, Brave 159, Playwright's Firefox 162, and the system Firefox 153.9. The Chromium playback numbers come from a run while this machine was otherwise idle. A run while another project's tests loaded the machine measured a 67 ms playhead stall in Chromium, still inside the limits. One run per browser is not a distribution. Treat the numbers as what this machine did, not as a guarantee.
 
 ## What `npm test` runs
 
@@ -30,15 +30,17 @@ The last round ran on Node 26.13.1, on one machine, once per browser: Chromium 1
 
 The limits are fixed and come from what a listener can hear: a frame gap of 150 ms, a long task of 200 ms, a playhead stall of 120 ms, a playhead jump of 0.18 s, a signal gap of 120 ms, and an audio-thread round trip of 20 ms.
 
-| Reading, worst over all segments | Chromium 156 | Brave 159 | Firefox 162 |
+| Reading, worst over the segments that ran | Chromium 156 (14) | Brave 159 (14) | Firefox 162 (first 6) |
 | --- | --- | --- | --- |
 | Longest frame gap | 17 ms | 34 ms | 67 ms |
 | Longest long task | 0 ms | 0 ms | 0 ms |
-| Longest playhead stall | 67 ms | 67 ms | 67 ms |
+| Longest playhead stall | 50 ms | 67 ms | 67 ms |
 | Largest playhead jump | 0.157 s | 0.157 s | 0.157 s |
 | Audio-thread round trip, worst while a track loads on the other deck | 1.5 ms | 1.5 ms | 50 ms |
 | Audio-thread round trip, median | 0.2 ms | 0.2 ms | 9 ms |
 | The induced stall, as seen by the probe | 118 ms | 106 ms | 104 ms |
+
+The Firefox column stops at the sixth segment, because the check ends when the audio-thread reading crosses its limit. The eight segments after it, the Auto mix transitions with a loading deck among them, have therefore not run on Firefox.
 
 The largest playhead jump of 0.157 s is the loop wrap in the controls segment, which is a deliberate jump back to the start of the loop.
 
@@ -65,9 +67,11 @@ The stretcher shifts every tone by about 0.5 Hz. That is under 2 cents at 440 Hz
 
 ## The real engine, live
 
-A run against a real 213-second video on this machine and network loaded in 12.0 to 12.2 s in Chromium 156 and 11.7 s in Firefox 153.9, measured 114 BPM with a confidence of 0.91, and played with a live meter. While the video loaded, deck A kept playing. During the download, frames came 17 ms apart with no long task. When the decoded track moved into the engine, one task of 85 ms blocked the page: the frames before and after were 67 to 83 ms apart and the playhead stalled for 100 ms, inside the limits of 200 ms, 150 ms, and 120 ms. The audio thread's round trip peaked at 10.7 ms during the download and at 1.8 ms during the install, so the sound itself was not interrupted. The 85 ms task is the main thread copying the samples for the tempo analysis. Moving that copy off the main thread is the next improvement to make.
+A run against a real 213-second video on this machine and network, written to `tmp/live-verification.json`, loaded in 12.0 s in Chromium 156, measured 114 BPM with a confidence of 0.91, and played with a live meter. While the video loaded, deck A kept playing. During the download, frames came 17 ms apart with no long task. When the decoded track moved into the engine, one task of 85 ms blocked the page: the frames before and after were 67 ms apart and the playhead stalled for 100 ms, inside the limits of 200 ms, 150 ms, and 120 ms. The audio thread's round trip peaked at 4.8 ms during the download and at 1.4 ms during the install, so the sound itself was not interrupted. The 85 ms task is the main thread copying the samples for the tempo analysis. Moving that copy off the main thread is the next improvement to make.
 
-The first video in the queue, *The World Is Yours* (248 s), loaded in 15.6 s in the same conditions. YouTube's answers change and its speed depends on the network. These runs show that the path works, not how fast it always is.
+In Firefox 153.9, the same video loaded in 11.7 s with the same tempo and confidence.
+
+The first video in the queue, *The World Is Yours* (248 s), loaded in 15.6 s in one run during development. YouTube's answers change and its speed depends on the network. These runs show that the path works, not how fast it always is.
 
 ## The relay without Cloudflare
 
