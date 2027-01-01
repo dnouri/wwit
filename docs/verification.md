@@ -1,0 +1,82 @@
+# Verification
+
+WWIT is checked by scripts you can run yourself. Each one writes a report under `test-results-local/` (or under `UI_RESULTS_DIR`), and each one fails with a message that quotes what it measured next to its limit. This page lists the checks and the numbers of the last complete round, so you know what a pass means.
+
+The last round ran on Node 26.13.1, on one machine, once per browser: Chromium 156, Brave 159, Playwright's Firefox 162, and the system Firefox 153.9. The Chromium numbers were the same in earlier rounds on this tree. One run per browser is not a distribution. Treat the numbers as what this machine did, not as a guarantee.
+
+## What `npm test` runs
+
+`npm test` builds the production site, starts a local preview with its relay, and runs four checks in Chromium. It never contacts YouTube.
+
+| Check | What it proves | Count |
+| --- | --- | --- |
+| `scripts/verify-ui.mjs` | The site mounts with no exception, error, or failed request. The demo loops play and sync. The layouts fit at 375, 430, 768, 1024, and 1440 pixels with 44-pixel touch targets. Focus stays inside the queue and the dialogs and returns on Escape. A page that loads only demos fetches none of the YouTube engine files, and the service worker does not keep them for offline use. | 62 checks |
+| `scripts/verify-relay.mjs` | The relay streams a 300 KB body unchanged, forwards only to its host list, checks the access key and the page origin, handles redirects and compressed answers, and answers for the preview. The Cloudflare Worker entry is run with a stubbed network. | 35 checks |
+| `scripts/verify-acquisition.mjs` | Every way a YouTube load can end, with a stand-in engine so no network is needed: a loaded deck with the real waveform and the measured tempo, a load replaced before it finishes, a silent player, a refused relay, an engine that cannot start, and the relay dialog. The layouts are repeated for the loaded and the fallback deck. | 183 checks in 16 scenarios |
+| `scripts/verify-playback.mjs` | Playback stays continuous while the other deck loads, during a transition, through loops and tempo changes, and when loads are cancelled or replaced. Every frame records both playheads, the meters, the frame time, and long tasks. A probe in the audio thread measures how long a round trip takes there, and proves it can see a stall by causing one. | 14 timed segments |
+
+## Other checks
+
+| Command | What it proves |
+| --- | --- |
+| `npm run verify:audio` | The engine's output samples: no clicks at start, pause, seek, loop wrap, fader moves, or EQ changes. Pitch stays within 25 cents with key lock at rates from 0.65 to 1.5. The crossfader follows its curve. The limiter stays below full scale and matches the browser's own compressor. Levels are linear. Run it with `BROWSER=brave` or `BROWSER=firefox` for the other engines. |
+| `npm run verify:firefox` | The system Firefox through its own WebDriver protocol: the site mounts, the demo loop plays, the layouts fit at 375, 768, and 1440 pixels. With `LIVE=1` it also loads a real YouTube video through the engine. |
+| `npm run verify:standalone` | The relay as its own Node program, with no Cloudflare Worker: plain HTTP on your own machine, an access key, TLS in front of it, no relay at all, and a relay set at build time. |
+| `npm run verify:live` | A real YouTube video through the real engine. It needs the network and is not part of `npm test`. |
+
+`BROWSER=brave` or `BROWSER=firefox` runs the four checks of `npm test` on that engine instead of Chromium.
+
+## Playback continuity
+
+The limits are fixed and come from what a listener can hear: a frame gap of 150 ms, a long task of 200 ms, a playhead stall of 120 ms, a playhead jump of 0.18 s, a signal gap of 120 ms, and an audio-thread round trip of 20 ms.
+
+| Reading, worst over all segments | Chromium 156 | Brave 159 | Firefox 162 |
+| --- | --- | --- | --- |
+| Longest frame gap | 17 ms | 34 ms | 67 ms |
+| Longest long task | 0 ms | 0 ms | 0 ms |
+| Longest playhead stall | 67 ms | 67 ms | 67 ms |
+| Largest playhead jump | 0.157 s | 0.157 s | 0.157 s |
+| Audio-thread round trip, worst while a track loads on the other deck | 1.5 ms | 1.5 ms | 50 ms |
+| Audio-thread round trip, median | 0.2 ms | 0.2 ms | 9 ms |
+| The induced stall, as seen by the probe | 118 ms | 106 ms | 104 ms |
+
+The largest playhead jump of 0.157 s is the loop wrap in the controls segment, which is a deliberate jump back to the start of the loop.
+
+**The one open reading.** In Firefox, the audio thread takes longer to answer than in Chromium and Brave: a median of 9 ms, and up to 50 ms while another deck installs a track. The reading stayed the same with a window and the machine's real audio server, so it is not an artifact of the headless mode. Part of it is how often Firefox's audio thread handles messages. Part may be a real stall while a track is installed. The check fails on Firefox at the 20 ms limit, and the limit stays, because the limit describes what a listener could hear. If you can separate the two causes, or reduce the stall, that is the next fix.
+
+## Sample-level audio
+
+`npm run verify:audio` renders the real engine with an offline audio context (in real time on Firefox) and judges the output samples. Limits come from the requirement: a sample step may be 1.5 times the largest slope the test signal can have, pitch may differ by 25 cents (a quarter of a semitone), the crossfader may differ from its curve by 0.2 dB, levels by 0.1 dB.
+
+| Reading | Chromium 156 | Brave 159 | Firefox 162 | Limit |
+| --- | --- | --- | --- | --- |
+| Largest sample step at a pause | 0.034 | 0.034 | 0.034 | 0.052 |
+| Pitch error with key lock, worst rate | 1.8 cents | 1.8 cents | 1.8 cents | 25 cents |
+| Crossfader position error | 0.001 dB | 0.001 dB | 0.001 dB | 0.2 dB |
+| Limiter output peak, steady | 0.96 | 0.96 | 0.83 | below 1.0 |
+| Limiter gain reduction, against the same compressor rendered alone | 0.07 dB | 0.08 dB | 0.03 dB | 1.5 dB |
+
+Two things the checks found and fixed:
+
+- Every pause ended in a click. The time-stretching library keeps about 126 ms of sound after a stop and then cuts it off. Each deck now has a gate that closes over 20 ms before the stop.
+- The limiter's gain reduction was judged against a textbook curve. Chromium and Brave add a makeup gain to their compressor, so the check now compares the engine against the same compressor rendered alone in the same browser.
+
+The stretcher shifts every tone by about 0.5 Hz. That is under 2 cents at 440 Hz and 15 cents at 55 Hz. It is reported, not judged.
+
+## The real engine, live
+
+A run against a real 213-second video on this machine and network loaded in 12.0 to 12.2 s in Chromium 156 and 11.7 s in Firefox 153.9, measured 114 BPM with a confidence of 0.91, and played with a live meter. While the video loaded, deck A kept playing. During the download, frames came 17 ms apart with no long task. When the decoded track moved into the engine, one task of 85 ms blocked the page: the frames before and after were 67 to 83 ms apart and the playhead stalled for 100 ms, inside the limits of 200 ms, 150 ms, and 120 ms. The audio thread's round trip peaked at 10.7 ms during the download and at 1.8 ms during the install, so the sound itself was not interrupted. The 85 ms task is the main thread copying the samples for the tempo analysis. Moving that copy off the main thread is the next improvement to make.
+
+The first video in the queue, *The World Is Yours* (248 s), loaded in 15.6 s in the same conditions. YouTube's answers change and its speed depends on the network. These runs show that the path works, not how fast it always is.
+
+## The relay without Cloudflare
+
+`npm run verify:standalone` passes 50 checks in five scenarios: the relay as a Node program on your own machine with the page's probe answered through it, the access key accepted and rejected, TLS in front through a local HTTPS proxy (with the test certificate accepted by the browser for the test), a static site with no relay at all where a YouTube link falls back to the player and the demos still play, and a relay given at build time. Nothing in `src/` refers to Cloudflare. The Worker entry in `server/worker.mjs` is one more way to run the same relay.
+
+## Not verified
+
+- Safari, iOS, and Android.
+- A deployed Cloudflare Worker, and the relay behind TLS on another machine. The TLS path was exercised locally.
+- Whether the Firefox audio-thread reading is a stall a listener would hear.
+- A link preview of `og.png` on a real chat or social service.
+- The main-thread task of about 85 ms when a long track becomes ready. It is measured, not removed.
