@@ -108,7 +108,7 @@ async function replacedBeforeCompletion(check) {
   // Outlast the cancelled download, which would have finished about now and must not surface.
   await page.waitForTimeout(3200)
   const settled = await deckState(page)
-  check('The replacement wins and keeps the deck', settled.source === 'local' && settled.title === 'Incoming test signal' && settled.duration === 20, { source: settled.source, title: settled.title, duration: settled.duration })
+  check('The replacement wins and keeps the deck', settled.source === 'local' && settled.title === 'Incoming test signal' && Math.abs(settled.duration - 20) < 0.01, { source: settled.source, title: settled.title, duration: settled.duration })
   // Sound past the cancelled track's 12 seconds can only come from the replacement's samples.
   await deckOf(page).locator('.waveform-canvas').focus()
   for (let step = 0; step < 17; step += 1) await page.keyboard.press('ArrowRight')

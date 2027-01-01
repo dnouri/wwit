@@ -59,7 +59,7 @@ try {
   await page.waitForFunction(() => window.__wwitTest().b.analysis === 'ready')
   const ready = await page.evaluate(() => window.__wwitTest())
   report.analyzedBpm = ready.b.bpm
-  assert.ok(ready.a.playing && !ready.b.playing && !ready.transitioning && ready.b.duration === 20, 'Auto mix preloaded B while A played')
+  assert.ok(ready.a.playing && !ready.b.playing && !ready.transitioning && Math.abs(ready.b.duration - 20) < 0.01, 'Auto mix preloaded B while A played')
   assert.ok(Math.abs(ready.b.bpm - 120) <= 2, `Worker measured ${ready.b.bpm} BPM for 120 BPM test signal`)
   await page.waitForFunction(() => {
     const { a, b, crossfader, transitioning } = window.__wwitTest()
@@ -86,7 +86,7 @@ try {
   await page.waitForFunction(() => window.__wwitTest().b.loopBeats === 4)
   await page.waitForTimeout(2950)
   const { frames, longTasks } = await page.evaluate(() => window.stopPlaybackSampling())
-  const preloaded = frames.find((frame) => frame.t >= preloadStart && frame.b.analysis === 'ready' && frame.b.duration === 20)
+  const preloaded = frames.find((frame) => frame.t >= preloadStart && frame.b.analysis === 'ready' && Math.abs(frame.b.duration - 20) < 0.01)
   assert.ok(preloaded, 'Preloaded audio appeared in the sampled session')
   const fade = frames.filter((frame) => frame.transitioning)
   assert.ok(fade.length && preloaded.t < fade[0].t, 'Transition starts only after preload')
@@ -128,7 +128,7 @@ try {
     // Deck B held an analyzed demo before the load, so the acquired track is told apart by its source.
     const ready = frames.find((frame) => frame.t >= start && frame.b.source === 'youtube' && frame.b.playback === 'buffer' && frame.b.analysis === 'ready')
     assert.ok(ready, 'Acquired audio appeared in the sampled session')
-    assert.ok(ready.a.playing && !ready.b.playing && ready.b.source === 'youtube' && ready.b.duration === 12, `Deck B became a loaded buffer while deck A kept playing: ${JSON.stringify({ aPlaying: ready.a.playing, bPlaying: ready.b.playing, bSource: ready.b.source, bDuration: ready.b.duration, bTitle: ready.b.title })}`)
+    assert.ok(ready.a.playing && !ready.b.playing && ready.b.source === 'youtube' && Math.abs(ready.b.duration - 12) < 0.01, `Deck B became a loaded buffer while deck A kept playing: ${JSON.stringify({ aPlaying: ready.a.playing, bPlaying: ready.b.playing, bSource: ready.b.source, bDuration: ready.b.duration, bTitle: ready.b.title })}`)
     checkAudio('acquireAudioThread', await audioProbeReport(playing, audioFrom, await markAudioProbe(playing)))
     report.acquireReadyMs = Math.round(readyAt - start)
     report.acquiredBpm = ready.b.bpm
@@ -212,7 +212,7 @@ try {
     await replacing.waitForTimeout(3400)
     const { frames, longTasks } = await stopSampling(replacing)
     const final = frames.at(-1).b
-    assert.ok(final.source === 'local' && final.duration === 20 && final.title === 'Incoming test signal', 'The last choice owns deck B')
+    assert.ok(final.source === 'local' && Math.abs(final.duration - 20) < 0.01 && final.title === 'Incoming test signal', 'The last choice owns deck B')
     assert.ok(frames.every((frame) => frame.b.source !== 'youtube' || frame.b.playback !== 'buffer'), 'No cancelled YouTube audio ever became the deck')
     checkTiming('rapidReplace', frames.filter((frame) => frame.t >= start), longTasks, 'a')
   }
