@@ -240,8 +240,9 @@
 .relay-strip > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .relay-strip > .relay-session-flag { flex: 0 0 auto; padding: 3px 6px; border: 1px solid var(--signal-a); color: var(--signal-a); font-size: 9px; letter-spacing: .1em; line-height: 1.4; }
 .relay-strip button { min-height: 44px; padding: 0 10px; border: 1px solid var(--line-strong); color: var(--signal-b); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .08em; }
-.queue-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.queue-empty { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px; color: var(--text-secondary); }
+.queue-heading { flex: 0 0 auto; }
+.queue-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; }
+.queue-empty { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px; color: var(--text-secondary); }
 .queue-empty > svg { color: var(--text-faint); margin-bottom: 12px; }
 .queue-empty strong { color: var(--text-primary); font-size: 14px; }
 .queue-empty p { max-width: 320px; font-size: 12px; margin: 6px 0 16px; }
@@ -264,12 +265,12 @@
 
 /* Dialogs and notices */
 .dialog-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 12px; background: rgba(0,0,0,.78); backdrop-filter: blur(10px); }
-.help-dialog { width: min(820px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; background: #0a0a0a; border: 1px solid var(--line-strong); box-shadow: 0 30px 100px rgba(0,0,0,.75); }
-.help-dialog > header { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px; background: rgba(10,10,10,.96); border-bottom: 1px solid var(--line); backdrop-filter: blur(16px); }
+.help-dialog { display: flex; flex-direction: column; width: min(820px, 100%); max-height: calc(100dvh - 24px); overflow: hidden; background: #0a0a0a; border: 1px solid var(--line-strong); box-shadow: 0 30px 100px rgba(0,0,0,.75); }
+.help-dialog > header { flex: 0 0 auto; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px; background: rgba(10,10,10,.96); border-bottom: 1px solid var(--line); backdrop-filter: blur(16px); }
 .help-dialog > header span { color: var(--signal-a); font: 8px 'IBM Plex Mono', monospace; letter-spacing: .16em; }
 .help-dialog > header h2 { margin: 5px 0 0; max-width: 580px; font-size: clamp(20px, 5vw, 30px); line-height: 1.15; font-weight: 600; letter-spacing: -.025em; }
 .help-dialog > header button { width: 44px; flex: 0 0 44px; display: grid; place-items: center; border: 1px solid var(--line); color: var(--text-secondary); }
-.help-body { padding: 4px 20px 20px; }
+.help-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px calc(20px + env(safe-area-inset-bottom)); }
 .help-source-grid { display: grid; gap: 1px; margin: 16px 0 24px; background: var(--line); border: 1px solid var(--line); }
 .help-source-grid article { padding: 18px; background: var(--surface); }
 .help-source-grid article > span { font: 9px 'IBM Plex Mono', monospace; letter-spacing: .1em; }
@@ -294,14 +295,15 @@
 
 /* Relay settings */
 .dialog-backdrop.is-relay { z-index: 110; }
-.relay-dialog { width: min(520px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; background: #0a0a0a; border: 1px solid var(--line-strong); box-shadow: 0 30px 100px rgba(0,0,0,.75); animation: sheet-in 220ms ease-out; }
+/* The sheet keeps its heading in place and scrolls only its body, with room under the last line, so no line is sliced at the lower edge. */
+.relay-dialog { display: flex; flex-direction: column; width: min(520px, 100%); max-height: calc(100dvh - 24px); overflow: hidden; background: #0a0a0a; border: 1px solid var(--line-strong); box-shadow: 0 30px 100px rgba(0,0,0,.75); animation: sheet-in 220ms ease-out; }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(10px); } }
 .relay-drag-handle { display: none; }
-.relay-dialog > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+.relay-dialog > header { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); background: #0a0a0a; }
 .relay-dialog > header span { color: var(--signal-b); font: 8px 'IBM Plex Mono', monospace; letter-spacing: .16em; }
 .relay-dialog > header h2 { margin: 5px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
 .relay-dialog > header button { width: 44px; flex: 0 0 44px; display: grid; place-items: center; border: 1px solid var(--line); color: var(--text-secondary); }
-.relay-body { padding: 14px 20px 20px; }
+.relay-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px calc(20px + env(safe-area-inset-bottom)); }
 .relay-lede { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.7; }
 .relay-field { display: block; margin-top: 12px; color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .09em; }
 .relay-field small { margin-left: 6px; font-size: 10px; }
@@ -345,10 +347,27 @@
   .dialog-backdrop.is-relay { place-items: end stretch; padding: 0; }
   .relay-dialog { width: 100%; max-height: calc(100dvh - 40px); border: 0; border-radius: 10px 10px 0 0; box-shadow: 0 -20px 60px rgba(0,0,0,.7); animation: sheet-up 240ms ease-out; }
   @keyframes sheet-up { from { transform: translateY(100%); } }
-  .relay-drag-handle { display: block; width: 44px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: var(--line-strong); }
+  .relay-drag-handle { display: block; flex: 0 0 auto; width: 44px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: var(--line-strong); }
   .relay-dialog > header { padding: 12px 16px; }
-  .relay-body { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .relay-body { padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); }
   .relay-actions button:not(.relay-clear) { flex: 1; }
+}
+
+/* Phones: the stage, the wheel, and the tempo fader shrink so the whole transport row is above the fixed bar at 360 by 740 and 375 by 812, without scrolling. The wheel keeps its ticks and time display. */
+@media (max-width: 559px) {
+  .waveform-wrap { height: 72px; }
+  .deck-stage { min-height: 0; padding: 6px 0 2px; gap: 10px; }
+  .jog-wheel { width: 132px; height: 132px; }
+  .jog-ring { inset: 5px; }
+  .jog-ring > span { height: 6px; transform-origin: .5px 59px; }
+  .jog-a .jog-ring > span:first-child, .jog-b .jog-ring > span:first-child { height: 10px; }
+  .jog-center { width: 84px; height: 84px; }
+  .jog-deck-letter { font-size: 50px; }
+  .jog-center strong { font-size: 20px; }
+  .jog-center > span:not(.jog-deck-letter), .jog-center small { font-size: 11px; }
+  .jog-center small { margin-top: 3px; }
+  .deck-stage .vertical-fader-control { width: 48px; flex-basis: 48px; }
+  .deck-stage .vertical-fader-track { height: 105px; }
 }
 
 @media (min-width: 560px) {
@@ -421,7 +440,7 @@
   .dialog-backdrop { padding: 28px; }
   .help-dialog { max-height: calc(100dvh - 56px); }
   .help-dialog > header { padding: 24px 28px; }
-  .help-body { padding: 6px 28px 26px; }
+  .help-body { padding: 6px 28px calc(26px + env(safe-area-inset-bottom)); }
 }
 
 @media (min-width: 1280px) {

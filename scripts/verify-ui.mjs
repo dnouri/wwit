@@ -204,6 +204,31 @@ try {
     }).map((element) => element.getAttribute('aria-label') || element.textContent?.trim().slice(0, 30))
   })
   check('Mobile targets are at least 44 pixels', smallTargets.length === 0, smallTargets)
+  // Phones: the whole transport row is above the fixed bar without scrolling, at the two smallest sizes.
+  for (const [width, height] of [[375, 812], [360, 740]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(200)
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    const clear = await page.evaluate(() => {
+      const bar = document.querySelector('.mixer-compact .crossfader-control').getBoundingClientRect()
+      const transport = document.querySelector('.deck-a .transport-row').getBoundingClientRect()
+      const jog = document.querySelector('.deck-a .jog-wheel').getBoundingClientRect()
+      return { transportBottom: transport.bottom, barTop: bar.top, jog: [jog.width, jog.height], ticks: document.querySelectorAll('.deck-a .jog-ring span').length, time: document.querySelector('.deck-a .jog-center strong').textContent }
+    })
+    check(`At ${width} by ${height} the transport row is above the bar without scrolling`, clear.transportBottom <= clear.barTop, clear)
+    check(`At ${width} the jog wheel is smaller and keeps its ticks and time`, clear.jog[0] === clear.jog[1] && clear.jog[0] < 200 && clear.ticks === 12 && /^\d+:\d\d$/.test(clear.time), clear)
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    await page.waitForTimeout(200)
+    const end = await page.evaluate(() => {
+      const bar = document.querySelector('.mixer-compact .crossfader-control').getBoundingClientRect()
+      const controls = [...document.querySelectorAll('#root button, #root a, #root input, #root select, #root textarea, #root [role="slider"]')].filter((element) => { const rect = element.getBoundingClientRect(); return rect.width > 0 && rect.height > 0 && !element.closest('.crossfader-control') })
+      const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+      return { covered: controls.filter((control) => overlap(bar, control.getBoundingClientRect())).map((control) => control.getAttribute('aria-label') || control.textContent?.trim().slice(0, 30)), sideways: document.documentElement.scrollWidth > innerWidth }
+    })
+    check(`At ${width} no control sits under the bar at the end of the scroll`, end.covered.length === 0, end)
+    check(`At ${width} the page does not scroll sideways at the end of the scroll`, !end.sideways, end)
+  }
+  await page.setViewportSize({ width: 375, height: 812 })
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await page.waitForTimeout(200)
   await screenshot('layout-375')
