@@ -80,10 +80,13 @@ export default function Deck({ deck, mixer, onOpenRelay, onOpenQueue, mobileActi
         : track?.kind === 'youtube' && isEmbedDeck(deck) ? 'Plays in the YouTube player. Speed, EQ and loops are off.'
         : track?.artist
 
+  // The subtitle over the player already says that the embed plays without speed, EQ and loops, so the caption
+  // under the transport stays empty for an embed unless the subtitle says something else (a player error).
+  const embedCaption = embed && !(playback.kind === 'embed' && !playback.playerError) ? 'Embed fallback · tempo assistance only' : ''
   const footnote = loading
     ? track?.kind === 'youtube' ? 'Full DSP starts when the audio arrives' : track?.kind === 'local' ? 'Decoding audio on this device' : 'Synthesizing the demo loop'
     : embed
-      ? 'Embed fallback · tempo assistance only'
+      ? embedCaption
       : failed
         ? 'Retry, or drop another track'
         : deck.analysis === 'analyzing'
