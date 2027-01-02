@@ -4,6 +4,8 @@
 
 **WWIT** is short for **Whose World Is This?** It is a two-deck party mixer that runs in your web browser. You give it two songs, and it beats them together: it reads the beat of each track, matches their tempos while keeping the pitch, lines the beats up, and fades from one deck to the other on the beat. Load your own files or paste a YouTube link. Everything stays on your machine.
 
+You can try it without installing anything at <https://danielnouri.org/files/wwit/>. The rest of this page runs the same app on your own computer, where YouTube links go through a relay on that computer.
+
 The name is a nod to Nas. *The world is yours* is the answer to the question in the name, and the queue starts with that song, ready to play.
 
 WWIT is free software under the GNU General Public License, version 3 or later. You may run it, study how it works, change it, and share it.
@@ -35,7 +37,7 @@ Then press **MIX NOW**. Deck A fades out and deck B starts on a beat, with the c
 
 WWIT can play the audio of a YouTube video as if it were a file, with the waveform, the tempo, key lock, loops, EQ, and beat sync. A YouTube player alone would give you none of that, because it does not hand its sound to the mixer. So WWIT fetches the audio stream of the video itself, inside your browser, and plays it through the same engine as your files.
 
-Click **QUEUE**. The list holds *The World Is Yours*. Press the **B** button next to it to load it on deck B. The deck shows what it is doing: it checks the relay, starts the engine, reads the video's details, downloads the audio, decodes it, and prepares the deck.
+Click **QUEUE**. The list holds *The World Is Yours*. Press the **B** button next to it to load it on deck B. You can also drag a row onto the screen: the left half loads deck A, the right half loads deck B. With a finger, pull the row sideways first, or hold it for a moment. Drop on the strip at the top to cancel. The deck shows what it is doing: it checks the relay, starts the engine, reads the video's details, downloads the audio, decodes it, and prepares the deck.
 
 <img src="docs/screenshots/youtube-loading.png" alt="Deck B downloading the audio of The World Is Yours, with the video's real title" width="100%">
 
@@ -51,13 +53,13 @@ Your browser cannot fetch audio from YouTube directly, because YouTube answers o
 
 If you put WWIT on another website, it uses the project's relay, and visitors can enter one of their own under **RELAY**. A website can also run its own relay next to the app, in Node or as a Cloudflare Worker. [Running the relay](docs/running-the-relay.md) walks you through both.
 
-When WWIT has no relay, or YouTube will not hand over the audio, the deck shows the video in YouTube's own player instead, states the reason, and offers **RETRY** and **RELAY** buttons. The video plays with the controls YouTube gives, but without the waveform, tempo, key lock, and EQ.
+When WWIT has no relay, or YouTube will not hand over the audio, the deck shows the video in YouTube's own player instead, states the reason, and offers **RETRY**, and **RELAY** when a relay can fix it. The video plays with the controls YouTube gives, but without the waveform, tempo, key lock, and EQ.
 
-<img src="docs/screenshots/fallback.png" alt="Deck B showing the reason it fell back to the YouTube player, with RETRY and RELAY buttons" width="100%">
+<img src="docs/screenshots/fallback.png" alt="Deck B showing that no relay is set, with RETRY and RELAY buttons" width="100%">
 
 Click **RELAY** to enter the address of your relay and, if it has one, its access key. Click **TEST** to check it before you save it.
 
-There are three ways to get past that. The first is the **WWIT Connector**, a small browser extension that hands the YouTube cookies already in your browser to the page: under **YOUTUBE SIGN-IN** in the same dialog, click **USE THE EXTENSION**, and the page reads the browser's cookies again before each video it loads. The second is a `cookies.txt` file: export the cookies of a signed-in YouTube window and load them under **YOUTUBE SIGN-IN** with **LOAD COOKIES.TXT**. The third is a relay on your home connection, which YouTube rarely asks to sign in. Whichever you choose, the cookies travel through your relay, and whoever runs the relay can use your YouTube session, so remove them when you are done. [Signing in](docs/how-it-works.md#signing-in) explains all three. Its code and its releases are at https://github.com/dnouri/wwit-connector.
+There are three ways to get past that. The first is the **WWIT Connector**, a small browser extension. It hands the YouTube sign-in already in your browser to the WWIT page, so the page can ask YouTube for the video. It works with the hosted site and with an install on your own computer, in Chrome, Brave, Edge, and Firefox. To use it, install it from <https://github.com/dnouri/wwit-connector/releases>, open WWIT, click **RELAY**, and under **CONNECTOR** click **USE THE EXTENSION**. The page reads the browser's cookies again before each video it loads, and keeps them only while the page is open. The second way is a `cookies.txt` file: export the cookies of a signed-in YouTube window and load them under **YOUTUBE SIGN-IN** with **LOAD COOKIES.TXT**. The third is a relay on your home connection, which YouTube rarely asks to sign in. Whichever you choose, the cookies travel through your relay, and whoever runs the relay can use your YouTube session, so remove them when you are done. [Signing in](docs/how-it-works.md#signing-in) explains all three.
 
 An install on your own computer, from `npm run dev` or `npm run preview`, uses the relay that the dev server mounts on the same machine. The hosted site at `danielnouri.org` uses the project's relay, which runs on a server YouTube may ask to sign in.
 
@@ -77,6 +79,7 @@ An install on your own computer, from `npm run dev` or `npm run preview`, uses t
 | Crossfader | Fades between the decks. Keys: **Left** and **Right**. |
 | **HIGH**, **MID**, **LOW**, **FILTER**, **TRIM**, **LEVEL** | The EQ, the filter, and the levels of each deck. |
 | Arrow keys | Seek one second at a time while the waveform or the jog wheel has focus. |
+| Drag a queue row | Loads the track on deck A when you drop it on the left half of the screen, and on deck B when you drop it on the right half. Drop on the strip at the top to cancel. |
 
 On a phone, the mixer shows one deck at a time. The tabs above it switch decks and show which deck is playing, loading, or needs your attention.
 
@@ -107,7 +110,9 @@ To run the checks against a deployment, set `TARGET_URL` to its address. To chec
 - Your files never leave your machine. WWIT decodes and analyzes them in the browser.
 - There is no account, no database, and no tracking code.
 - For a YouTube link, WWIT sends the video's address, and YouTube's requests for it, through a relay: the project's by default, or the one you set. Whoever runs the relay can see which videos you load. YouTube sees the relay's address instead of yours.
-- The relay access key, the tempo settings, and the relay address are the only things WWIT keeps in your browser. Reload the page and the decks are empty again.
+- The relay access key, the tempo settings, the relay address, and a `cookies.txt` file you loaded are the only things WWIT keeps in your browser. Reload the page and the decks are empty again.
+
+WWIT plays what you give it. Whether you may play, download, or mix a track is yours to check. The music stays with the people who made it.
 
 ## How it works
 

@@ -6,7 +6,7 @@ import { launchBrowser, startPreview, stubYouTube, waitNoticeClear } from './lib
 //   npm run build && node scripts/capture-screenshots.mjs
 // Only youtube-loading.png and youtube-ready.png need the network: the loading shot waits for the real
 // download stage. ACQUIRE=slow uses the fake engine for that one shot instead, at the price of its
-// invented track title. fallback.png uses fail:relay, the failure a relay can fix, so the card offers RELAY.
+// invented track title. fallback.png uses fail:relay-missing, the failure a relay fixes, so the card offers RELAY.
 const output = process.env.SCREENSHOT_DIR || 'docs/screenshots'
 const seedVideoId = 'e5PnuIRnJW8'
 const slowFake = process.env.ACQUIRE === 'slow'
@@ -64,9 +64,16 @@ try {
   await loading.getByRole('button', { name: `Load ${loadLabel} on deck B`, exact: true }).click()
   await loading.waitForFunction(() => window.__wwitTest().b.progress?.stage === 'downloading', undefined, { timeout: 60000 })
   await shot(loading, 'youtube-loading')
+  // The ready shot needs the real download to finish; when YouTube refuses, the earlier image stays.
+  const ready = await loading.waitForFunction(() => window.__wwitTest().b.playback === 'buffer', undefined, { timeout: 180000 }).then(() => true, () => false)
+  if (ready) {
+    await loading.getByRole('button', { name: 'Play deck B', exact: true }).click()
+    await loading.waitForFunction(() => window.__wwitTest().b.position > 1, undefined, { timeout: 15000 })
+    await shot(loading, 'youtube-ready')
+  } else console.log('youtube-ready: the real download did not finish, the earlier image stays')
   await loading.context().close()
 
-  const fallback = await open({ query: 'acquire=fail:relay&verify=1', stub: true })
+  const fallback = await open({ query: 'acquire=fail:relay-missing&verify=1', stub: true })
   await demoSetPlaying(fallback)
   await fallback.locator('.queue-nav-button').click()
   await fallback.locator('#youtube-links').fill(`https://www.youtube.com/watch?v=${seedVideoId}`)
