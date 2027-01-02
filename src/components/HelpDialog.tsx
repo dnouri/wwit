@@ -20,9 +20,9 @@ export default function HelpDialog({ open, onClose }: { open: boolean; onClose: 
           <section className="help-explain">
             <h3>AUTO MIX</h3>
             <ol>
-              <li>The idle deck preloads the next queue item while the live one plays.</li>
-              <li>Master matches the live deck, Meet moves both to the midpoint, Fixed uses your chosen BPM.</li>
-              <li>Tracks with samples enter on a beat and crossfade over 4–32 bars. Embed fallbacks are timed and tempo-assisted only, and no transition starts before the incoming deck is ready.</li>
+              <li>While one deck plays, the other deck loads the next track in the queue.</li>
+              <li>Master keeps the speed of the playing deck. Meet moves both decks to the speed halfway between them, and Fixed uses the speed you chose.</li>
+              <li>Tracks loaded as audio start on a beat and crossfade over 4 to 32 bars. A track in the YouTube player is timed by the clock alone. No transition starts until the next deck is ready.</li>
             </ol>
           </section>
           <section className="shortcut-section">
