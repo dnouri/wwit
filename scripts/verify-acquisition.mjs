@@ -540,8 +540,8 @@ async function sessionExtension(check, entry) {
   const dialog = await openRelay(plain.page)
   await plain.page.waitForFunction(() => document.querySelector('.relay-extension')?.getAttribute('data-installed') !== 'unknown', undefined, { timeout: 15000 })
   const notInstalled = await extensionLine(dialog).textContent()
-  check('Without the connector the dialog says it is not installed', notInstalled.includes('Install the WWIT Connector from its GitHub page, then reload this page.') && await useButton(dialog).count() === 0, notInstalled)
-  check('The install steps carry no link until the repository exists', await extensionLine(dialog).locator('a').count() === 0)
+  check('Without the connector the dialog says it is not installed', notInstalled.includes('Install the WWIT Connector from https://github.com/dnouri/wwit-connector/releases, then reload this page.') && await useButton(dialog).count() === 0, notInstalled)
+  check('The install steps name the releases page as text', await extensionLine(dialog).locator('a').count() === 0)
   check('The dialog without the extension has no errors', plain.errors.length === 0, plain.errors)
   await plain.context.close()
 
