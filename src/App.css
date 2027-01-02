@@ -218,6 +218,8 @@
 /* Queue */
 .queue-panel { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; background: var(--p-ink-0); transform: translateY(102%); transition: transform 240ms ease-out; overflow: hidden; }
 .queue-panel.mobile-open { display: flex; transform: translateY(0); }
+/* While a row is dragged the queue stays mounted, so it keeps its focus trap and the row that holds the pointer, but it takes the position it has when closed and takes no pointer. A cancel slides it back; a drop closes it. */
+.queue-panel.is-dragging { pointer-events: none; transform: translateY(102%); }
 .queue-heading { min-height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .queue-heading > div { display: flex; align-items: center; gap: 9px; }
 .queue-heading h2 { margin: 0; font: 22px 'Bebas Neue', sans-serif; letter-spacing: .06em; }
@@ -244,6 +246,9 @@
 .queue-empty button { padding: 0 16px; border: 1px solid var(--signal-a); color: var(--signal-a); font: 10px 'IBM Plex Mono', monospace; }
 .queue-track { min-height: 68px; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .queue-track:hover { background: rgba(240,240,240,.025); }
+/* The handle wraps the index, the icon and the title. A press on it may lift the row onto a deck; the A, B and remove buttons sit outside it, so a press on them is only a click. `pan-y` lets a finger scroll the list up and down before the row is lifted. */
+.queue-drag-handle { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; touch-action: pan-y; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.queue-drag-handle:active { cursor: grabbing; }
 .queue-index { color: var(--text-faint); font: 9px 'IBM Plex Mono', monospace; }
 .queue-track-icon { width: 26px; color: var(--text-secondary); flex-shrink: 0; }
 .queue-track-copy { flex: 1; min-width: 0; }
@@ -261,6 +266,18 @@
 
 
 /* Dialogs and notices */
+/* The halves of the screen a dragged row can land on. The overlay takes no pointer, so the pressed row keeps it, and it sits above the queue (50) and the fixed crossfader bar (35). */
+.track-drag-overlay { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden; }
+.drag-zone { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding-top: 14px; border: 2px dashed var(--line-strong); background: rgba(120,120,120,.10); color: var(--text-secondary); font: 11px 'IBM Plex Mono', monospace; letter-spacing: .1em; text-align: center; }
+.drag-zone-a { border-color: var(--signal-a); }
+.drag-zone-b { border-color: var(--signal-b); }
+.drag-zone.is-active { border-style: solid; border-width: 3px; background: rgba(120,120,120,.18); color: var(--text-primary); }
+.drag-zone-a.is-active { background: color-mix(in srgb, var(--signal-a) 18%, transparent); }
+.drag-zone-b.is-active { background: color-mix(in srgb, var(--signal-b) 18%, transparent); }
+.drag-zone-letter { font: 20px 'Bebas Neue', sans-serif; letter-spacing: .12em; }
+.drag-zone-action { max-width: 90%; font-size: 10px; letter-spacing: .06em; overflow-wrap: anywhere; }
+.drag-cancel-band { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; border-bottom: 2px dashed var(--line-strong); background: rgba(5,5,5,.72); color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .14em; }
+.drag-chip { position: absolute; transform: translateX(-50%); max-width: 40vw; padding: 6px 10px; border: 1px solid var(--line-strong); background: var(--p-ink-0); color: var(--text-primary); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 .dialog-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 12px; background: rgba(0,0,0,.78); backdrop-filter: blur(10px); }
 .help-dialog { display: flex; flex-direction: column; width: min(820px, 100%); max-height: calc(100dvh - 24px); overflow: hidden; background: #0a0a0a; border: 1px solid var(--line-strong); box-shadow: 0 30px 100px rgba(0,0,0,.75); }
 .help-dialog > header { flex: 0 0 auto; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px; background: rgba(10,10,10,.96); border-bottom: 1px solid var(--line); backdrop-filter: blur(16px); }
@@ -402,6 +419,7 @@
   .jog-ring > span { transform-origin: .5px 109px; }
   .queue-panel { left: auto; width: min(430px, 100%); transform: translateX(102%); box-shadow: -24px 0 70px rgba(0,0,0,.55); }
   .queue-panel.mobile-open { transform: translateX(0); }
+  .queue-panel.is-dragging { transform: translateX(102%); }
 }
 
 @media (min-width: 1024px) {
@@ -435,6 +453,7 @@
   .mixer-shell > .crossfader-control { margin-top: auto; }
   .queue-panel { left: auto; width: 420px; transform: translateX(102%); border-left: 1px solid var(--line-strong); box-shadow: -24px 0 80px rgba(0,0,0,.62); }
   .queue-panel.mobile-open { transform: translateX(0); }
+  .queue-panel.is-dragging { transform: translateX(102%); }
   .queue-heading { min-height: 70px; padding: 10px 16px; }
   .queue-inputs { padding: 16px; }
   .queue-track { padding: 9px 14px; }

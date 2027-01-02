@@ -6,8 +6,11 @@ import QueuePanel from '@/components/QueuePanel'
 import HelpDialog from '@/components/HelpDialog'
 import RelayDialog from '@/components/RelayDialog'
 import StatusLine from '@/components/StatusLine'
+import TrackDragOverlay from '@/components/TrackDragOverlay'
+import { headerHeight } from '@/components/dragTarget'
 import { downloadPercent } from '@/audio/types'
 import { usePartyMixer } from '@/hooks/usePartyMixer'
+import { useTrackDrag } from '@/hooks/useTrackDrag'
 import './App.css'
 
 export default function App() {
@@ -19,6 +22,15 @@ export default function App() {
   const mixerRef = useRef(mixer)
   const modalOpenRef = useRef(false)
   const empty = mixer.decks.every((deck) => !deck.track)
+  // A dragged queue row lands on the deck of the half of the screen it is released over. The A and B buttons
+  // on each row remain the plain path, and the one for the keyboard.
+  // Below 1024 pixels one deck is on screen; the other is reached through its tab.
+  const narrow = () => window.matchMedia('(max-width: 1023px)').matches
+  const drag = useTrackDrag((deck, track) => {
+    void mixerRef.current.loadTrack(deck, track)
+    setQueueOpen(false)
+    if (narrow()) setMobileDeck(deck)
+  })
   const openRelay = () => {
     setQueueOpen(false)
     setRelayOpen(true)
@@ -125,10 +137,20 @@ export default function App() {
           <Deck deck={mixer.decks[1]} mixer={mixer} onOpenRelay={openRelay} onOpenQueue={() => setQueueOpen(true)} mobileActive={mobileDeck === 'B'} />
         </div>
         <div className="mobile-mixer"><Mixer decks={mixer.decks} mixer={mixer} mobileDeck={mobileDeck} compact /></div>
-        <div id="queue"><QueuePanel mixer={mixer} mobileOpen={queueOpen} onClose={() => setQueueOpen(false)} onDemo={() => { void mixer.loadDemoSet(); setQueueOpen(false) }} onOpenRelay={openRelay} /></div>
+        <div id="queue"><QueuePanel mixer={mixer} mobileOpen={queueOpen} dragging={drag.state.phase === 'dragging'} onDragBegin={drag.begin} onClose={() => setQueueOpen(false)} onDemo={() => { void mixer.loadDemoSet(); setQueueOpen(false) }} onOpenRelay={openRelay} /></div>
       </main>
 
       <footer className="app-footer"><span>WWIT / 01</span><span>LOCAL FILES · YOUTUBE VIA YOUR RELAY · NO AUDIO UPLOADS</span><button onClick={() => setHelpOpen(true)}>SOURCE CAPABILITIES</button></footer>
+      {drag.state.phase === 'dragging' && (
+        <TrackDragOverlay
+          state={drag.state}
+          cancelBand={headerHeight()}
+          decks={{
+            A: { loading: mixer.decks[0].playback.kind === 'loading', playing: mixer.decks[0].playing, hidden: narrow() && mobileDeck !== 'A' },
+            B: { loading: mixer.decks[1].playback.kind === 'loading', playing: mixer.decks[1].playing, hidden: narrow() && mobileDeck !== 'B' },
+          }}
+        />
+      )}
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <RelayDialog open={relayOpen} onClose={() => setRelayOpen(false)} onSaved={mixer.relayChanged} onSession={mixer.changeYouTubeSession} notify={mixer.notify} />
     </div>
