@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { addYouTubeLink, launchBrowser, overflowReport, pulseFixture, screenshot, seedRelay, stubYouTube, watchErrors, writeReport, YOUTUBE_HOSTS } from './lib.mjs'
+import { addYouTubeLink, launchBrowser, overflowReport, waitNoticeClear, pulseFixture, screenshot, seedRelay, stubYouTube, watchErrors, writeReport, YOUTUBE_HOSTS } from './lib.mjs'
 import { chromium as playwrightChromium } from 'playwright'
 
 const target = process.env.TARGET_URL || 'http://127.0.0.1:4173'
@@ -67,11 +67,9 @@ const loadAddedLink = (page, id) => loadOnDeck(page, id, `YouTube · ${new URL(L
 // Below 1024 px only the active deck is shown in full, so phone checks switch to the deck they inspect.
 const showDeck = async (page, id, width) => { if (width < 1024) await page.getByRole('tab', { name: new RegExp(`DECK ${id.toUpperCase()}`) }).click() }
 const fits = async (page) => { const layout = await page.evaluate(overflowReport); return { ok: layout.width <= layout.viewport, ...layout } }
+// A screenshot shows the interface without a notice, so it waits for the status line to empty.
 const shot = async (page, name) => {
-  while (await page.locator('[data-close-button]:visible').count()) {
-    await page.locator('[data-close-button]:visible').first().click()
-    await page.waitForTimeout(300)
-  }
+  await waitNoticeClear(page)
   report.screenshots.push(await screenshot(page, `acquisition-${name}`))
 }
 // Resolves when the element's CSS animations have finished; a fixed sleep races the sheet's slide-up.

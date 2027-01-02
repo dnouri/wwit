@@ -59,7 +59,7 @@ export default function Mixer({ decks, mixer, mobileDeck, compact = false }: Pro
         </div>
       )}
 
-      <Crossfader value={mixer.settings.crossfader} onChange={mixer.changeCrossfader} />
+      <Crossfader value={mixer.settings.crossfader} onChange={mixer.changeCrossfader} notice={compact ? mixer.notice : undefined} />
     </section>
   )
 }

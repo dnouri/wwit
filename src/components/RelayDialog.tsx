@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, LoaderCircle, X } from 'lucide-react'
-import { toast } from 'sonner'
 import { isLoopbackHost, probeRelay, readRelayConfig, readSavedRelayConfig, saveRelayConfig, validateRelayText } from '@/audio/relayConfig'
 import { connectorAvailable, requestConnectorCookies } from '@/audio/youtubeConnector'
 import { parseYouTubeSession, readYouTubeSession, sessionSummary } from '@/audio/youtubeSession'
@@ -12,6 +11,7 @@ interface Props {
   onClose: () => void
   onSaved: () => void
   onSession: (session: YouTubeSession | null) => void
+  notify: (text: string, kind?: 'info' | 'warning') => void
 }
 
 type Status = { kind: 'idle' | 'testing' | 'ok' | 'error'; text: string }
@@ -38,7 +38,7 @@ function storedSessionStatus(): SessionStatus {
 // coordinator to fill in once the extension's repository exists.
 const CONNECTOR_INSTALL_STEPS = 'Install the WWIT Connector from https://github.com/dnouri/wwit-connector/releases, then reload this page.' 
 
-function RelayForm({ onClose, onSaved, onSession }: Pick<Props, 'onClose' | 'onSaved' | 'onSession'>) {
+function RelayForm({ onClose, onSaved, onSession, notify }: Pick<Props, 'onClose' | 'onSaved' | 'onSession' | 'notify'>) {
   const panel = useRef<HTMLElement>(null)
   useDialogFocus(true, onClose, panel)
   const effective = readRelayConfig()
@@ -87,7 +87,7 @@ function RelayForm({ onClose, onSaved, onSession }: Pick<Props, 'onClose' | 'onS
     if (!config) return
     const persisted = saveRelayConfig(config)
     onSaved()
-    if (!persisted) toast.warning('Relay kept for this session only', { description: 'This browser would not store the setting.' })
+    if (!persisted) notify('Relay kept for this session only.', 'warning')
     onClose()
   }
 
@@ -212,7 +212,7 @@ function RelayForm({ onClose, onSaved, onSession }: Pick<Props, 'onClose' | 'onS
   )
 }
 
-export default function RelayDialog({ open, onClose, onSaved, onSession }: Props) {
+export default function RelayDialog({ open, onClose, onSaved, onSession, notify }: Props) {
   if (!open) return null
-  return <RelayForm onClose={onClose} onSaved={onSaved} onSession={onSession} />
+  return <RelayForm onClose={onClose} onSaved={onSaved} onSession={onSession} notify={notify} />
 }

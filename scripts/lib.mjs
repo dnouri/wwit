@@ -165,11 +165,16 @@ export async function screenshot(page, name) {
   return path
 }
 
+/** Waits until the status line holds no text. A notice leaves on its own; nothing can be clicked closed. */
+export async function waitNoticeClear(page, timeout = 15000) {
+  await page.waitForFunction(() => ![...document.querySelectorAll('.status-line [role="status"]')].some((element) => element.textContent?.trim()), undefined, { timeout }).catch(() => {})
+}
+
 /** Whether the page's layout fits the viewport, and which elements spill if it does not. */
 export function overflowReport() {
   const width = document.documentElement.scrollWidth
   const offenders = [...document.querySelectorAll('body *')]
-    .filter((element) => { const rect = element.getBoundingClientRect(); return rect.width > 0 && rect.right > innerWidth + 1 && !element.closest('.queue-panel:not(.mobile-open), [data-sonner-toaster]') })
+    .filter((element) => { const rect = element.getBoundingClientRect(); return rect.width > 0 && rect.right > innerWidth + 1 && !element.closest('.queue-panel:not(.mobile-open)') })
     .slice(0, 5)
     .map((element) => `${element.tagName.toLowerCase()}.${[...element.classList].join('.')}`)
   return { width, viewport: innerWidth, offenders }

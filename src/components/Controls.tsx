@@ -1,4 +1,6 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import StatusLine from './StatusLine'
+import type { Notice } from '@/hooks/usePartyMixer'
 
 interface KnobProps {
   label: string
@@ -134,11 +136,14 @@ export function VerticalFader({ label, value, min, max, step = 0.001, defaultVal
 interface CrossfaderProps {
   value: number
   onChange: (value: number) => void
+  /** On the compact mixer the bar is fixed and carries the status line above the fader. */
+  notice?: Notice | null
 }
 
-export function Crossfader({ value, onChange }: CrossfaderProps) {
+export function Crossfader({ value, onChange, notice }: CrossfaderProps) {
   return (
     <div className="crossfader-control">
+      {notice !== undefined && <StatusLine notice={notice} copy="bar" />}
       <span className="cross-deck-label lime-text">A</span>
       <div className="crossfader-track-wrap">
         <input

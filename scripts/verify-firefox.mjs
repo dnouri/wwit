@@ -36,16 +36,12 @@ function assertNoErrors(stage) {
   if (browser.errors.length) throw new Error(`${stage}: ${browser.errors.join('; ')}`)
 }
 
+// A screenshot shows the interface without a notice, so this waits for the status line to empty.
 async function dismissToasts() {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const count = await browser.evaluate(`(() => {
-      const buttons = [...document.querySelectorAll('[data-close-button]')]
-      for (const button of buttons) button.click()
-      return buttons.length
-    })()`)
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const shown = await browser.evaluate(`[...document.querySelectorAll('.status-line [role="status"]')].some((element) => element.textContent.trim())`)
+    if (!shown) return
     await delay(300)
-    const remaining = await browser.evaluate(`document.querySelectorAll('[data-close-button]').length`)
-    if (!count && !remaining) return
   }
 }
 

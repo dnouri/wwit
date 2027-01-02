@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { analyzeSamples } from '@/audio/analysis'
 import { MixerAudioEngine } from '@/audio/engine'
 import { readRelayConfig, relayLabel } from '@/audio/relayConfig'
@@ -18,6 +17,9 @@ import {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const uid = () => crypto.randomUUID()
+// A track title is shortened for the status line, which has room for one sentence and no more.
+const shortTitle = (title: string) => title.length > 28 ? `${title.slice(0, 27).trimEnd()}…` : title
+const sentence = (start: string, end: string) => (start.length + 1 + end.length <= NOTICE_LENGTH ? `${start} ${end}` : start)
 const cleanFilename = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
 const youTubeTrack = (videoId: string, label?: string): LibraryTrack => ({
   id: uid(), kind: 'youtube', videoId, title: label ?? `YouTube · ${videoId}`, ...(label ? { label } : {}), artist: 'Metadata loads with the audio', source: `https://www.youtube.com/watch?v=${videoId}`,
@@ -52,11 +54,18 @@ function acquisitionFor(search: string): AcquisitionDeps {
   return params.get('verify') === '1' ? { runtimeFactory: createYtDlpRuntimeFactory({ log: (line, stream) => console.debug(`[yt-dlp ${stream}] ${line}`) }) } : {}
 }
 
+/** One line in the status line. A new notice replaces the one before it. */
+export type Notice = { id: number; text: string; kind: 'info' | 'warning' }
+
 type PlayOrigin = 'manual' | 'auto'
 interface PlayRequest { origin: PlayOrigin; load: number; sentAt?: number }
 interface Transition { from: DeckId; to: DeckId; startedIncoming: boolean; fading: boolean }
 const side = (id: DeckId) => id === 'A' ? 0 : 1
 const PLAY_CONFIRMATION_MS = 4000
+/** A notice leaves the status line this long after the last one arrived. */
+const NOTICE_MS = 6000
+/** The status line holds about this many characters on its two lines; a notice with more drops its second part. */
+const NOTICE_LENGTH = 64
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 
 interface DeckReading extends EngineDeckSnapshot, Pick<DeckState, 'analysis' | 'bpm' | 'bpmExact' | 'confidence' | 'duration' | 'ended' | 'loopBeats' | 'keyLock' | 'syncEnabled' | 'rate'> {
@@ -77,6 +86,8 @@ interface MixerReading {
   transitioning: boolean
   autoMix: boolean
   autoStatus: string
+  /** The text of the notice in the status line, or null when none is shown. */
+  notice: string | null
   relay: string | null
   /** Whether a YouTube session is loaded, where it came from, and whether it holds a YouTube login. Never the cookies themselves. */
   session: { loaded: boolean; signedIn: boolean; count: number; source: YouTubeSessionSource | null }
@@ -138,6 +149,10 @@ export function usePartyMixer() {
   const autoMixRef = useRef(autoMix)
   const [autoStatus, setAutoStatus] = useState('Ready when you are')
   const autoStatusRef = useRef(autoStatus)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const noticeRef = useRef<Notice | null>(null)
+  const noticeTimer = useRef<number | null>(null)
+  const noticeId = useRef(0)
   const ytRefs = useRef<Record<DeckId, YouTubeDeckHandle | null>>({ A: null, B: null })
   const peaksRef = useRef(new Map<DeckId, Float32Array>())
   const loadTokens = useRef<Record<DeckId, number>>({ A: 0, B: 0 })
@@ -170,6 +185,23 @@ export function usePartyMixer() {
     autoStatusRef.current = autoStatus
   }, [relay, autoStatus])
 
+  useEffect(() => () => { if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current) }, [])
+
+  /** Puts one line in the status line. A new notice replaces the old one, and the line empties six seconds after the last. */
+  function notify(text: string, kind: 'info' | 'warning' = 'info') {
+    const next: Notice = { id: ++noticeId.current, text, kind }
+    noticeRef.current = next
+    setNotice(next)
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current)
+    noticeTimer.current = window.setTimeout(() => {
+      noticeTimer.current = null
+      if (noticeRef.current?.id === next.id) {
+        noticeRef.current = null
+        setNotice(null)
+      }
+    }, NOTICE_MS)
+  }
+
   function registerYouTubeDeck(id: DeckId, instance: YouTubeDeckHandle | null) {
     ytRefs.current[id] = instance
   }
@@ -177,12 +209,12 @@ export function usePartyMixer() {
   function addFiles(files: File[]) {
     const supported = files.filter((file) => file.type.startsWith('audio/') || /\.(mp3|wav|ogg|oga|m4a|aac|flac|opus)$/i.test(file.name))
     if (!supported.length) {
-      toast.warning('No supported audio files found.', { description: 'Use MP3, WAV, M4A, OGG, FLAC, AAC, or Opus files.' })
+      notify('No playable audio files. Use MP3, WAV, M4A, OGG, FLAC, AAC or Opus.', 'warning')
       return
     }
     const tracks = supported.map((file): LibraryTrack => ({ id: uid(), kind: 'local', title: cleanFilename(file.name) || 'Untitled track', artist: 'Local audio', source: file.name, file }))
     commitQueue((current) => [...current, ...tracks])
-    toast.success(`${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'} added`, { description: 'Load a deck or enable Auto mix.' })
+    notify(`${tracks.length} ${tracks.length === 1 ? 'track added' : 'tracks added'}. Load a deck or turn on Auto mix.`)
   }
 
   function addYouTubeLinks(text: string) {
@@ -196,11 +228,11 @@ export function usePartyMixer() {
     }
     if (tracks.length) {
       commitQueue((current) => [...current, ...tracks])
-      toast.success(`${tracks.length} YouTube ${tracks.length === 1 ? 'link' : 'links'} added`)
+      notify(`${tracks.length} YouTube ${tracks.length === 1 ? 'link added' : 'links added'}.`)
       // Starting the engine now saves its boot time when the first link reaches a deck.
       void loader.warm(currentRelay(), sessionRef.current)
     }
-    if (rejected) toast.warning(`${rejected} ${rejected === 1 ? 'link' : 'links'} skipped`, { description: 'Paste individual YouTube video URLs. Playlist-only and non-YouTube links are not supported.' })
+    if (rejected) notify(`${rejected} ${rejected === 1 ? 'link skipped' : 'links skipped'}. Use single YouTube video links.`, 'warning')
   }
 
   function removeFromQueue(id: string) { commitQueue((current) => current.filter((track) => track.id !== id)) }
@@ -231,10 +263,10 @@ export function usePartyMixer() {
       if (token !== loadTokens.current[id]) return
       updateDeck(id, { analysis: 'ready', ...result })
       commitQueue((current) => current.map((item) => item.id === track.id ? { ...item, ...result } : item))
-    } catch (error) {
+    } catch {
       if (token !== loadTokens.current[id]) return
       updateDeck(id, { analysis: 'failed' })
-      toast.warning(`BPM needs a hand · ${track.title}`, { description: error instanceof Error ? error.message : 'Tap BPM or edit it manually.' })
+      notify(`${shortTitle(track.title)}: BPM needs a hand. Tap the tempo.`, 'warning')
     }
   }
 
@@ -310,7 +342,7 @@ export function usePartyMixer() {
       pendingPlay.current[id] = null
       const message = error instanceof Error ? error.message : 'The audio format is not supported by this browser.'
       updateDeck(id, { playback: { kind: 'failed', error: { code: 'invalid-audio', message } }, analysis: 'failed', playing: false })
-      toast.error(`Could not load ${track.title}`, { description: message })
+      notify(sentence(`${shortTitle(track.title)} could not be loaded.`, message), 'warning')
     } finally {
       if (isCurrent()) loadAborts.current[id] = null
     }
@@ -326,7 +358,7 @@ export function usePartyMixer() {
     const second = makeDemoTrack('chrome')
     commitQueue((current) => [...current, makeDemoTrack('midnight'), makeDemoTrack('chrome')])
     await Promise.all([loadTrack('A', first, false, false), loadTrack('B', second, false, false)])
-    toast.success('Demo set loaded', { description: 'Press play on deck A, then Sync on deck B.' })
+    notify('Demo set loaded. Press play on A, then Sync on B.')
   }
 
   async function playDeck(id: DeckId, origin: PlayOrigin = 'manual') {
@@ -393,7 +425,7 @@ export function usePartyMixer() {
       const deck = getDeck(id)
       if (!isPlayable(deck)) continue
       const rate = clamp(requestedRate, 0.65, 1.5)
-      if (Math.abs(rate - requestedRate) > 0.001) toast.warning('Tempo change is too large', { description: 'The deck was clamped to its safe operating range.' })
+      if (Math.abs(rate - requestedRate) > 0.001) notify('Tempo change is too large. The deck stays in its safe range.', 'warning')
       if (isEmbedDeck(deck)) ytRefs.current[id]?.setRate(rate)
       else await engine.setRate(id, rate, deck.keyLock, glide)
       if (loadTokens.current.A !== A || loadTokens.current.B !== B) return false
@@ -439,17 +471,17 @@ export function usePartyMixer() {
   async function syncDeck(id: DeckId) {
     const target = getDeck(id)
     const source = getDeck(otherDeck(id))
-    if (!target.track || !source.track || !isPlayable(target) || !isPlayable(source)) { toast.info('Load both decks to sync.'); return }
+    if (!target.track || !source.track || !isPlayable(target) || !isPlayable(source)) { notify('Load both decks to sync.'); return }
     if (!await applyTempoTargets(id)) {
-      toast.warning('BPM is required on both decks', { description: 'Wait for analysis, tap the tempo, or edit BPM manually.' })
+      notify('Both decks need a BPM. Wait, tap the tempo, or edit it.', 'warning')
       return
     }
     const bufferPair = isBufferDeck(target) && isBufferDeck(source)
     updateDeck(id, { syncEnabled: bufferPair })
     if (bufferPair) {
       if (target.playing && source.playing) await alignPhase(id)
-      toast.success(`Deck ${id} synced`, { description: target.playing ? 'Tempo and beat phase aligned.' : 'Tempo set. Play will enter on the next beat.' })
-    } else toast.warning('Tempo assistance only', { description: 'An embed exposes no beat grid. Align the phase by ear with nudge.' })
+      notify(`Deck ${id} synced. ${target.playing ? 'Tempo and beat phase aligned.' : 'Play will enter on the next beat.'}`)
+    } else notify('Tempo assistance only. No beat grid, so align the phase by ear.', 'warning')
   }
 
   async function nudge(id: DeckId, direction: -1 | 1) {
@@ -527,7 +559,7 @@ export function usePartyMixer() {
     const deck = getDeck(id)
     const position = isEmbedDeck(deck) ? ytRefs.current[id]?.getPosition() || 0 : engine.getSnapshot(id).position
     updateDeck(id, { cuePoint: position })
-    toast.success(`Cue set on deck ${id}`)
+    notify(`Cue set on deck ${id}.`)
   }
 
   async function returnToCue(id: DeckId) {
@@ -581,7 +613,7 @@ export function usePartyMixer() {
     if (!isEmbedDeck(deck)) return
     pendingPlay.current[id] = null
     updateDeck(id, { playing: false, playback: { ...deck.playback, ready: false, playerError: message } })
-    toast.warning(`Deck ${id} could not fall back to the embed`, { description: message })
+    notify(sentence(`Deck ${id} could not fall back to the YouTube player.`, message), 'warning')
     if (autoMixRef.current) window.setTimeout(() => autoTickRef.current(), 60)
   }
 
@@ -610,7 +642,7 @@ export function usePartyMixer() {
     const live = active.from !== replacing && getDeck(active.from).playing ? active.from : active.to
     if (active.fading && live !== replacing && getDeck(live).playing) changeCrossfader(side(live))
     if (active.startedIncoming && active.to !== replacing && live !== active.to) {
-      void pauseDeck(active.to).catch(() => toast.warning(`Could not pause deck ${active.to}.`))
+      void pauseDeck(active.to).catch(() => notify(`Could not pause deck ${active.to}.`, 'warning'))
     }
   }
 
@@ -627,7 +659,7 @@ export function usePartyMixer() {
       const matched = await applyTempoTargets(toId, settingsRef.current.instantSync ? 0 : fadeSeconds())
       if (!current()) return
       if (matched) updateDeck(toId, { syncEnabled: bufferPair })
-      else if (!bufferPair) toast.warning('Timed YouTube transition', { description: 'Tap BPM on both decks for tempo assistance; phase remains manual.' })
+      else if (!bufferPair) notify('Timed YouTube transition. Tap BPM on both decks; phase is manual.', 'warning')
 
       if (!getDeck(toId).playing) {
         active.startedIncoming = true
@@ -666,7 +698,7 @@ export function usePartyMixer() {
       setAutoStatus(`Deck ${toId} is live · ${queueRef.current.length ? 'watching the outro' : 'add another track'}`)
       if (autoMixRef.current) loadNextOnto(fromId)
     } catch {
-      if (current()) toast.warning(`Could not mix into deck ${toId}.`)
+      if (current()) notify(`Could not mix into deck ${toId}.`, 'warning')
     } finally {
       if (current()) {
         cancelTransition()
@@ -745,29 +777,29 @@ export function usePartyMixer() {
       return
     }
     setAutoStatus('Auto mix is watching the decks')
-    toast.success('Auto mix enabled', { description: 'The idle deck preloads automatically. You can take over at any time.' })
+    notify('Auto mix enabled. The idle deck preloads. Take over at any time.')
     window.setTimeout(() => autoTickRef.current(), 20)
   }
 
   function mixNow() {
     const from = decksRef.current.find((deck) => deck.playing)
     if (!from) {
-      toast.info('Start one deck first, then mix into the other.')
+      notify('Start one deck first, then mix into the other.')
       return
     }
     const to = getDeck(otherDeck(from.id))
     if (to.playback.kind === 'loading') {
       setAutoStatus(`Deck ${to.id} is still loading ${to.track?.title}${loadingLabel(to)}`)
-      toast.info('The other deck is still loading', { description: 'Mix now waits until its audio is ready.' })
+      notify('The other deck is still loading. Mix now waits for it.')
       return
     }
     if (to.ended || !isPlayable(to)) {
-      if (!loadNextOnto(to.id)) toast.info('Load the other deck or add a track to the queue.')
-      else toast.info('Loading the next track', { description: 'Press Mix now again once its analysis is ready.' })
+      if (!loadNextOnto(to.id)) notify('Load the other deck or add a track to the queue.')
+      else notify('Loading the next track. Press Mix now again once it is ready.')
       return
     }
     if (!readyForMix(to)) {
-      toast.info(isEmbedDeck(to) ? `Waiting for the player on deck ${to.id}` : `Waiting for analysis on deck ${to.id}`)
+      notify(isEmbedDeck(to) ? `Waiting for the player on deck ${to.id}` : `Waiting for analysis on deck ${to.id}`)
       return
     }
     void runTransition(from.id, to.id)
@@ -806,7 +838,7 @@ export function usePartyMixer() {
       if (tokens.length > 1) addYouTubeLinks(tokens.slice(1).join(' '))
       return
     }
-    toast.warning('Drop an audio file or a valid YouTube video URL.')
+    notify('Drop an audio file or a YouTube video link.', 'warning')
   }
 
   function getVisualSnapshot(id: DeckId): EngineDeckSnapshot {
@@ -850,7 +882,7 @@ export function usePartyMixer() {
     sessionRef.current = next
     sessionInfoRef.current = sessionSummary(next)
     setSession(next)
-    if (next && !persisted) toast.warning('YouTube session kept for this session only', { description: 'This browser would not store the cookies.' })
+    if (next && !persisted) notify('YouTube session kept for this session only.', 'warning')
     void loader.warm(currentRelay(), next)
   }
 
@@ -887,6 +919,7 @@ export function usePartyMixer() {
       autoStatus: autoStatusRef.current,
       relay: relayRef.current ? relayLabel(relayRef.current) : null,
       session: sessionInfoRef.current,
+      notice: noticeRef.current?.text ?? null,
     })
     window.__wwitAudioContext = () => engine.audioContext || engine.ensureContext()
     return () => {
@@ -952,6 +985,8 @@ export function usePartyMixer() {
     autoStatus,
     relay,
     session,
+    notice,
+    notify,
     engine,
     registerYouTubeDeck,
     addFiles,

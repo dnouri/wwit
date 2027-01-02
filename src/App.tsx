@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { CircleHelp, Disc3, ListMusic, Pause, Play, Sparkles } from 'lucide-react'
-import { Toaster } from 'sonner'
 import Deck from '@/components/Deck'
 import Mixer from '@/components/Mixer'
 import QueuePanel from '@/components/QueuePanel'
 import HelpDialog from '@/components/HelpDialog'
 import RelayDialog from '@/components/RelayDialog'
+import StatusLine from '@/components/StatusLine'
 import { downloadPercent } from '@/audio/types'
 import { usePartyMixer } from '@/hooks/usePartyMixer'
 import './App.css'
@@ -64,7 +64,7 @@ export default function App() {
         <a className="brand" href="#mixer" aria-label="WWIT, Whose World Is This? mixer home">
           <img className="brand-lockup" src={`${import.meta.env.BASE_URL}brand/logo.svg`} alt="WWIT" width="216" height="36" />
         </a>
-        <div className="engine-status"><span className="status-light" />BROWSER NATIVE <span>·</span> WASM DSP</div>
+        <StatusLine notice={mixer.notice} copy="header" />
         <nav className="top-actions" aria-label="Mixer actions">
           <button className="queue-nav-button" onClick={() => setQueueOpen(true)}><ListMusic size={17} /><span>QUEUE</span><b>{mixer.queue.length}</b></button>
           <button className={`auto-mix-button ${mixer.autoMix ? 'is-active' : ''}`} onClick={mixer.toggleAutoMix}>
@@ -131,15 +131,7 @@ export default function App() {
 
       <footer className="app-footer"><span>WWIT / 01</span><span>LOCAL FILES · YOUTUBE VIA YOUR RELAY · NO AUDIO UPLOADS</span><button onClick={() => setHelpOpen(true)}>SOURCE CAPABILITIES</button></footer>
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <RelayDialog open={relayOpen} onClose={() => setRelayOpen(false)} onSaved={mixer.relayChanged} onSession={mixer.changeYouTubeSession} />
-      <Toaster
-        theme="dark"
-        position="bottom-center"
-        offset={24}
-        mobileOffset={{ bottom: 'calc(88px + env(safe-area-inset-bottom))', left: 12, right: 12 }}
-        closeButton
-        toastOptions={{ className: 'tandem-toast' }}
-      />
+      <RelayDialog open={relayOpen} onClose={() => setRelayOpen(false)} onSaved={mixer.relayChanged} onSession={mixer.changeYouTubeSession} notify={mixer.notify} />
     </div>
   )
 }

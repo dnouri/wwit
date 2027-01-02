@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
-import { launchBrowser, outputDir, writeReport } from './lib.mjs'
+import { launchBrowser, outputDir, waitNoticeClear, writeReport } from './lib.mjs'
 
 const target = process.env.TARGET_URL || 'http://127.0.0.1:4173'
 const report = {
@@ -30,6 +30,37 @@ page.on('requestfailed', (request) => {
 })
 
 await mkdir(outputDir, { recursive: true })
+
+// Runs in the page: where the notice text is drawn, whether it is the copy the width calls for, whether that
+// copy is inside the crossfader bar, and which controls are drawn over it.
+function noticeLayout() {
+  const shown = [...document.querySelectorAll('.status-line [role="status"]')].find((element) => element.getBoundingClientRect().height > 0 && element.textContent?.trim())
+  if (!shown) return { text: '', copy: null, inside: false, overlaps: [], headerHeight: document.querySelector('.topbar').getBoundingClientRect().height }
+  const text = shown.textContent.trim()
+  const copy = shown.closest('.status-line').classList.contains('status-line-bar') ? 'bar' : 'header'
+  const rect = shown.getBoundingClientRect()
+  const bar = document.querySelector('.mixer-compact .crossfader-control')
+  // A control overlaps the notice when it is drawn over it: the stack at each sampled point of the notice
+  // starts with the notice itself and holds nothing interactive above it. A control that has merely scrolled
+  // under the fixed bar is behind the notice and does not count.
+  const points = [[0.5, 0.5], [0.05, 0.5], [0.95, 0.5], [0.5, 0.1], [0.5, 0.9]].map(([x, y]) => [rect.left + rect.width * x, rect.top + rect.height * y])
+  const overlaps = []
+  for (const [x, y] of points) {
+    const stack = document.elementsFromPoint(x, y)
+    const own = stack.findIndex((element) => element === shown || shown.contains(element))
+    if (own < 0) { overlaps.push(`nothing of the notice at ${x}, ${y}`); continue }
+    for (const element of stack.slice(0, own)) {
+      if (element.matches('button, a[href], input, select, textarea, [role="slider"]')) overlaps.push(element.getAttribute('aria-label') || element.textContent?.trim().slice(0, 30) || element.className)
+    }
+  }
+  return {
+    text,
+    copy,
+    inside: copy !== 'bar' || (bar !== null && bar.getBoundingClientRect().top <= rect.top && bar.getBoundingClientRect().bottom >= rect.bottom),
+    overlaps: [...new Set(overlaps)],
+    headerHeight: document.querySelector('.topbar').getBoundingClientRect().height,
+  }
+}
 
 async function screenshot(name) {
   const path = `${outputDir}/${name}.png`
@@ -105,11 +136,12 @@ try {
   await page.waitForTimeout(250)
   const syncedBpm = await page.locator('.deck-b .deck-readout > div:first-child strong').textContent()
   check('Deck B syncs to 120 BPM', syncedBpm === '120.0', syncedBpm)
-  while (await page.locator('[data-close-button]:visible').count()) {
-    await page.locator('[data-close-button]:visible').first().click()
-    await page.waitForTimeout(300)
-  }
+  // The notice of the sync sits in the header's centre slot and covers no control.
+  const desktopNotice = await page.evaluate(noticeLayout)
+  check('Desktop notice stays in the header, on one line of at most 64 characters', desktopNotice.text.length > 0 && desktopNotice.text.length <= 64 && desktopNotice.copy === 'header', desktopNotice)
+  check('Desktop notice overlaps neither the crossfader nor MIX NOW', desktopNotice.overlaps.length === 0, desktopNotice)
   await screenshot('desktop')
+  await waitNoticeClear(page)
   for (const width of [1440, 1024, 768, 430]) {
     await page.setViewportSize({ width, height: 1000 })
     const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth)
@@ -118,17 +150,15 @@ try {
       const main = await page.locator('.app-main').boundingBox()
       const tabs = await page.locator('.mobile-deck-tabs').boundingBox()
       check('Tablet stage and tabs use a capped column', main.width <= 592 && tabs.width <= 560, { main: main.width, tabs: tabs.width })
+      const barEmpty = await page.locator('.mixer-compact .crossfader-control').evaluate((element) => element.getBoundingClientRect().height)
       await page.locator('.deck-a .sync-button').click()
-      const toast = page.locator('[data-sonner-toast]:visible').first()
-      await toast.waitFor()
-      await toast.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
-      const toastBottom = await toast.evaluate((element) => element.getBoundingClientRect().bottom)
-      const crossfaderTop = await page.locator('.mixer-compact .crossfader-control').evaluate((element) => element.getBoundingClientRect().top)
-      check('Tablet toasts clear the fixed crossfader', toastBottom <= crossfaderTop, { toastBottom, crossfaderTop })
-      while (await page.locator('[data-close-button]:visible').count()) {
-        await page.locator('[data-close-button]:visible').first().click()
-        await page.waitForTimeout(300)
-      }
+      await page.waitForFunction(() => [...document.querySelectorAll('.status-line [role="status"]')].some((element) => element.textContent?.trim()))
+      const tabletNotice = await page.evaluate(noticeLayout)
+      check('Tablet notice sits inside the crossfader bar', tabletNotice.text.length > 0 && tabletNotice.copy === 'bar' && tabletNotice.inside, tabletNotice)
+      check('Tablet notice overlaps no button', tabletNotice.overlaps.length === 0, tabletNotice)
+      const barWithNotice = await page.locator('.mixer-compact .crossfader-control').evaluate((element) => element.getBoundingClientRect().height)
+      check('A notice does not change the height of the crossfader bar or the header', barWithNotice === barEmpty && tabletNotice.headerHeight === (await page.locator('.topbar').evaluate((element) => element.getBoundingClientRect().height)), { barEmpty, barWithNotice })
+      await waitNoticeClear(page)
     }
     await screenshot(`layout-${width}`)
   }
@@ -154,23 +184,19 @@ try {
   check('Mobile queue closes', await page.locator('.queue-panel').isHidden())
   check('Mobile queue returns focus to its button', await page.evaluate(() => document.activeElement === document.querySelector('.queue-nav-button')))
   await page.locator('.deck-a .sync-button').click()
-  await page.locator('[data-sonner-toast]:visible').first().waitFor()
-  await page.locator('[data-sonner-toast]:visible').first().evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
-  const toastLayout = await page.evaluate(() => {
-    const toast = document.querySelector('[data-sonner-toast]').getBoundingClientRect()
-    const topbar = document.querySelector('.topbar').getBoundingClientRect()
-    const crossfader = document.querySelector('.mixer-compact .crossfader-control').getBoundingClientRect()
-    return { toastTop: toast.top, toastBottom: toast.bottom, topbarBottom: topbar.bottom, crossfaderTop: crossfader.top }
-  })
-  check('Mobile toasts clear the brand and fixed crossfader', toastLayout.toastTop >= toastLayout.topbarBottom && toastLayout.toastBottom <= toastLayout.crossfaderTop, toastLayout)
+  await page.waitForFunction(() => [...document.querySelectorAll('.status-line [role="status"]')].some((element) => element.textContent?.trim()))
+  const mobileNotice = await page.evaluate(noticeLayout)
+  check('Phone notice sits inside the crossfader bar', mobileNotice.text.length > 0 && mobileNotice.copy === 'bar' && mobileNotice.inside, mobileNotice)
+  check('Phone notice overlaps no button outside the bar', mobileNotice.overlaps.length === 0, mobileNotice)
+  await waitNoticeClear(page)
+  check('The notice leaves on its own', await page.evaluate(() => ![...document.querySelectorAll('.status-line [role="status"]')].some((element) => element.textContent?.trim())))
   // Scroll instantly: html has scroll-behavior: smooth, and Firefox's animation outlasts the fixed wait below.
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
   await page.waitForTimeout(200)
   const scrollEnd = await page.evaluate(() => ({ controls: document.querySelector('.mobile-mixer .mixer-channels').getBoundingClientRect().bottom, crossfader: document.querySelector('.mixer-compact .crossfader-control').getBoundingClientRect().top }))
   check('The fixed crossfader does not cover channel controls at scroll end', scrollEnd.controls <= scrollEnd.crossfader + 1, scrollEnd)
   const smallTargets = await page.evaluate(() => {
-    const roots = [document.querySelector('#root'), document.querySelector('[data-sonner-toaster]')].filter(Boolean)
-    const elements = roots.flatMap((root) => [...root.querySelectorAll('button:not([disabled]), a, input:not([type=hidden]), select, textarea, [role=slider][tabindex="0"]')])
+    const elements = [...document.querySelector('#root').querySelectorAll('button:not([disabled]), a, input:not([type=hidden]), select, textarea, [role=slider][tabindex="0"]')]
     return [...new Set(elements)].filter((element) => {
       const rect = element.getBoundingClientRect()
       return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < innerWidth
@@ -178,10 +204,6 @@ try {
     }).map((element) => element.getAttribute('aria-label') || element.textContent?.trim().slice(0, 30))
   })
   check('Mobile targets are at least 44 pixels', smallTargets.length === 0, smallTargets)
-  while (await page.locator('[data-close-button]:visible').count()) {
-    await page.locator('[data-close-button]:visible').first().click()
-    await page.waitForTimeout(300)
-  }
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
   await page.waitForTimeout(200)
   await screenshot('layout-375')

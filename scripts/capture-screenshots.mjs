@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
-import { launchBrowser, startPreview, stubYouTube } from './lib.mjs'
+import { launchBrowser, startPreview, stubYouTube, waitNoticeClear } from './lib.mjs'
 
 // Captures the README screenshots in docs/screenshots from the production build:
 //   npm run build && node scripts/capture-screenshots.mjs
@@ -26,13 +26,8 @@ async function open({ query = '', stub = false } = {}) {
   await page.getByRole('button', { name: 'TRY DEMO SET', exact: true }).waitFor()
   return page
 }
-async function settleToasts(page) {
-  for (let round = 0; round < 10 && await page.locator('[data-close-button]:visible').count(); round += 1) {
-    await page.locator('[data-close-button]:visible').first().click()
-    await page.waitForTimeout(300)
-  }
-  await page.locator('[data-sonner-toast]:visible').waitFor({ state: 'hidden' }).catch(() => {})
-}
+// Screenshots show the interface without a notice, so they wait for the status line to empty.
+const settleToasts = (page) => waitNoticeClear(page)
 async function shot(page, name, { fullPage = false } = {}) {
   await settleToasts(page)
   await page.screenshot({ path: `${output}/${name}.png`, fullPage })
