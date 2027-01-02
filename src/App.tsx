@@ -139,6 +139,8 @@ export default function App() {
         <div className="mobile-mixer"><Mixer decks={mixer.decks} mixer={mixer} mobileDeck={mobileDeck} compact /></div>
         <div id="queue"><QueuePanel mixer={mixer} mobileOpen={queueOpen} dragging={drag.state.phase === 'dragging'} onDragBegin={drag.begin} onClose={() => setQueueOpen(false)} onDemo={() => { void mixer.loadDemoSet(); setQueueOpen(false) }} onOpenRelay={openRelay} /></div>
       </main>
+      {/* From 720 pixels the open queue covers only part of the page, so the rest is dimmed behind it like the page behind a dialog. The scrim takes no focus; a press on it closes the queue. */}
+      {queueOpen && <div className="queue-scrim" aria-hidden="true" onClick={() => setQueueOpen(false)} />}
 
       <footer className="app-footer"><span>LOCAL FILES · YOUTUBE VIA YOUR RELAY · NO AUDIO UPLOADS</span><button onClick={() => setHelpOpen(true)}>SOURCE CAPABILITIES</button></footer>
       {drag.state.phase === 'dragging' && (

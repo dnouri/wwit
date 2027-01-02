@@ -219,6 +219,8 @@
 .queue-panel.mobile-open { display: flex; transform: translateY(0); }
 /* While a row is dragged the queue stays mounted, so it keeps its focus trap and the row that holds the pointer, but it takes the position it has when closed and takes no pointer. A cancel slides it back; a drop closes it. */
 .queue-panel.is-dragging { pointer-events: none; transform: translateY(102%); }
+/* The scrim under the open queue from 720 pixels, where the drawer covers only part of the page. It sits under the queue (50), above the header (30) and the fixed bar (35), and is display:none below 720. */
+.queue-scrim { display: none; }
 .queue-heading { min-height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .queue-heading > div { display: flex; align-items: center; gap: 9px; }
 .queue-heading h2 { margin: 0; font: 22px 'Bebas Neue', sans-serif; letter-spacing: .06em; }
@@ -420,6 +422,9 @@
   .queue-panel { left: auto; width: min(430px, 100%); transform: translateX(102%); box-shadow: -24px 0 70px rgba(0,0,0,.55); }
   .queue-panel.mobile-open { transform: translateX(0); }
   .queue-panel.is-dragging { transform: translateX(102%); }
+}
+@media (min-width: 720px) {
+  .queue-scrim { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,.6); }
 }
 
 @media (min-width: 1024px) {

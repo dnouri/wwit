@@ -145,6 +145,23 @@ try {
   check('Desktop notice overlaps neither the crossfader nor MIX NOW', desktopNotice.overlaps.length === 0, desktopNotice)
   await screenshot('desktop')
   await waitNoticeClear(page)
+  // The open queue covers part of the page from 720 pixels; the rest is dimmed behind it, and a press on the dim part closes the queue.
+  await page.locator('.queue-nav-button').click()
+  const scrim = await page.locator('.queue-scrim').evaluate((element) => {
+    const style = getComputedStyle(element)
+    const rect = element.getBoundingClientRect()
+    const queue = document.querySelector('.queue-panel').getBoundingClientRect()
+    return { display: style.display, opacity: Number(style.backgroundColor.slice(4, -1).split(',')[3]), covers: rect.width === innerWidth && rect.height === innerHeight, leftOfQueue: rect.right > queue.left, underQueue: Number(style.zIndex) < Number(getComputedStyle(document.querySelector('.queue-panel')).zIndex), focusable: element.tabIndex >= 0, ariaHidden: element.getAttribute('aria-hidden') }
+  })
+  check('A scrim dims the page beside the open queue on a wide screen', scrim.display === 'block' && scrim.opacity >= 0.5 && scrim.covers && scrim.underQueue, scrim)
+  check('The scrim is not focusable and is hidden from assistive technology', !scrim.focusable && scrim.ariaHidden === 'true', scrim)
+  await page.mouse.click(200, 600)
+  await page.locator('.queue-panel').waitFor({ state: 'hidden' })
+  check('A press on the scrim closes the queue and returns focus to its button', await page.evaluate(() => document.activeElement === document.querySelector('.queue-nav-button')) && await page.locator('.queue-scrim').count() === 0)
+  await page.locator('.queue-nav-button').click()
+  await page.locator('.queue-scrim').waitFor()
+  await page.keyboard.press('Escape')
+  check('Escape still closes the queue beside a scrim', await page.locator('.queue-panel').isHidden() && await page.locator('.queue-scrim').count() === 0)
   for (const width of [1440, 1024, 768, 430]) {
     await page.setViewportSize({ width, height: 1000 })
     const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth)
@@ -170,6 +187,7 @@ try {
   await page.waitForTimeout(350)
   check('Mobile has no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   check('Mobile keeps the active deck visible', await page.getByRole('tabpanel', { name: 'Deck A', exact: true }).isVisible())
+  check('A phone queue covers the whole screen and has no scrim', await page.locator('.queue-scrim').count() === 0)
   check('Closed mobile queue is not rendered offscreen', await page.locator('.queue-panel').isHidden())
   await page.locator('.queue-nav-button').click()
   check('Mobile queue opens as a modal dialog', await page.getByRole('dialog', { name: 'Track queue', exact: true }).getAttribute('aria-modal') === 'true')
