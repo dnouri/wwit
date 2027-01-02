@@ -4,7 +4,7 @@ import { runScript, startPreview } from './lib.mjs'
 const preview = await startPreview()
 let failed = false
 try {
-  for (const script of ['scripts/verify-ui.mjs', 'scripts/verify-relay.mjs', 'scripts/verify-acquisition.mjs', 'scripts/verify-playback.mjs']) {
+  for (const script of ['scripts/verify-ui.mjs', 'scripts/verify-drag.mjs', 'scripts/verify-relay.mjs', 'scripts/verify-acquisition.mjs', 'scripts/verify-playback.mjs']) {
     if (!(await runScript(script, preview.target))) failed = true
   }
 } catch (error) {
