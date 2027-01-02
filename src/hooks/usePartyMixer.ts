@@ -145,6 +145,9 @@ export function usePartyMixer() {
   const [session, setSession] = useState<YouTubeSession | null>(() => readYouTubeSession())
   const sessionRef = useRef(session)
   const sessionInfoRef = useRef(sessionSummary(session))
+  // REMOVE clears the extension session for this page; it is not asked for again until the page is reloaded.
+  const extensionDeclined = useRef(false)
+  const adoptSession = useRef<(next: YouTubeSession | null) => void>(() => {})
   const [autoMix, setAutoMix] = useState(false)
   const autoMixRef = useRef(autoMix)
   const [autoStatus, setAutoStatus] = useState('Ready when you are')
@@ -186,6 +189,19 @@ export function usePartyMixer() {
   }, [relay, autoStatus])
 
   useEffect(() => () => { if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current) }, [])
+
+  // An installed connector is the default on browsers that keep one: its session is taken at page start,
+  // without opening the dialog. A stored file session stays; a page reload asks again.
+  useEffect(() => {
+    if (sessionRef.current) return
+    let cancelled = false
+    void requestConnectorCookies().then((result) => {
+      if (cancelled || !result.ok || sessionRef.current || extensionDeclined.current) return
+      adoptSession.current(result.session)
+    })
+    return () => { cancelled = true }
+  }, [])
+  adoptSession.current = changeYouTubeSession
 
   /** Puts one line in the status line. A new notice replaces the old one, and the line empties six seconds after the last. */
   function notify(text: string, kind: 'info' | 'warning' = 'info') {
@@ -300,7 +316,7 @@ export function usePartyMixer() {
       await stopped
       if (!isCurrent()) return
       // An extension session is read again from the browser before each acquisition.
-      const session = track.kind === 'youtube' ? await refreshExtensionSession(controller.signal) : null
+      const session = track.kind === 'youtube' ? await sessionForAcquisition(controller.signal) : null
       if (!isCurrent()) return
       const prepared = await loader.prepare(track, {
         relay: track.kind === 'youtube' ? currentRelay() : undefined,
@@ -860,24 +876,30 @@ export function usePartyMixer() {
   }
 
   /**
-   * Asks the connector for the browser's cookies before a job uses an extension session, so a cookie YouTube
-   * rotated in the browser never reaches YouTube stale. A new answer is a new session with a new `addedAt`,
-   * and so a fresh engine. When the connector cannot be reached, the last answer is kept, marked `stale` for
-   * the dialog to say so. Returns the session the job is to use.
+   * The session a YouTube job is to use. A loaded file wins. A session earlier read from the connector is read
+   * again before the job so a cookie YouTube rotated in the browser never reaches YouTube stale; a new answer
+   * is a new session with a new `addedAt`, and so a fresh engine. When the connector cannot be reached, the
+   * last answer is kept, marked `stale` for the dialog to say so. With no session at all and the connector
+   * installed, the connector is asked here too, so an installed extension is the default without a click.
    */
-  async function refreshExtensionSession(signal?: AbortSignal): Promise<YouTubeSession | null> {
+  async function sessionForAcquisition(signal?: AbortSignal): Promise<YouTubeSession | null> {
     const current = sessionRef.current
-    if (!current || current.source !== 'extension') return current
+    if (current?.source === 'file') return current
+    if (!current && extensionDeclined.current) return null
     const result = await requestConnectorCookies()
     // The job was cancelled while asking, or the visitor replaced the session meanwhile: leave what is current.
     if (signal?.aborted || sessionRef.current !== current) return sessionRef.current
-    if (result.ok) changeYouTubeSession(result.session)
-    else if (!current.stale) changeYouTubeSession({ ...current, stale: true })
+    if (result.ok) {
+      changeYouTubeSession(result.session)
+    } else if (current?.source === 'extension' && !current.stale) {
+      changeYouTubeSession({ ...current, stale: true })
+    }
     return sessionRef.current
   }
 
   /** Stores a session, or removes it with `null`, and starts the engine that will use it. A running job keeps the one it started with. */
   function changeYouTubeSession(next: YouTubeSession | null) {
+    extensionDeclined.current = next === null
     const persisted = saveYouTubeSession(next)
     sessionRef.current = next
     sessionInfoRef.current = sessionSummary(next)

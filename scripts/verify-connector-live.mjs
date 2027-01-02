@@ -34,36 +34,31 @@ try {
   for (const run of ['with-extension-session', 'without-session']) {
     await page.goto(`${preview.target}?verify=1`)
     await page.getByRole('button', { name: 'TRY DEMO SET', exact: true }).waitFor()
+    // The installed connector is adopted at page start, without opening the dialog.
+    await page.waitForFunction(() => window.__wwitTest().session.loaded === true, undefined, { timeout: 15000 })
+    const adopted = await page.evaluate(() => window.__wwitTest().session)
     await page.locator('.queue-nav-button').click()
     await page.locator('.relay-strip button').click()
     const dialog = page.getByRole('dialog', { name: 'YouTube relay' })
     await dialog.waitFor()
     await dialog.getByLabel('RELAY ADDRESS').fill(relay)
     await dialog.getByRole('button', { name: 'SAVE', exact: true }).click().catch(() => {})
+    // Saving the relay closed the queue drawer, so it is opened again first.
+    await page.locator('.queue-nav-button').click()
+    await page.locator('.relay-strip button').click()
+    await dialog.waitFor()
     if (run === 'with-extension-session') {
-      // Saving the relay closed the queue drawer, so it is opened again first.
-      await page.locator('.queue-nav-button').click()
-      await page.locator('.relay-strip button').click()
-      await dialog.waitFor()
       const useButton = dialog.getByRole('button', { name: 'USE THE EXTENSION', exact: true })
       // The dialog asks the connector whether it is there before it offers the button.
       await useButton.waitFor({ timeout: 10000 }).catch(() => {})
-      if (!(await useButton.count())) {
-        const probe = await page.evaluate(async () => {
-          const has = typeof chrome !== 'undefined' && typeof chrome.runtime?.sendMessage === 'function'
-          if (!has) return { has }
-          try {
-            const answer = await Promise.race([chrome.runtime.sendMessage('lhfelmdphhnkccdngmoloagcmpndiool', { type: 'wwit-youtube-cookies', version: 1 }), new Promise((resolve) => setTimeout(() => resolve('timeout'), 8000))])
-            return { has, answer: typeof answer === 'string' ? answer : JSON.stringify(answer).slice(0, 160) }
-          } catch (error) { return { has, error: String(error.message).slice(0, 160) } }
-        })
-        report.runs[run] = { outcome: 'the connector was not found by the page', probe, extensionLine: await dialog.locator('.relay-extension').textContent().catch(() => null) }
-        continue
-      }
-      await useButton.click()
-      await page.waitForTimeout(500)
-      const status = await dialog.locator('.session-status, .relay-status').first().textContent().catch(() => null)
-      report.runs[run] = { status }
+      const status = await dialog.locator('.session-status').textContent().catch(() => null)
+      report.runs[run] = { adopted, status, button: await useButton.count() }
+      if (await useButton.count()) { await useButton.click(); await page.waitForTimeout(500) }
+    } else {
+      // The control: the same page and browser with the session removed.
+      await dialog.getByRole('button', { name: 'REMOVE', exact: true }).click()
+      report.runs[run] = { adopted, removed: await page.evaluate(() => window.__wwitTest().session) }
+      await page.waitForTimeout(300)
     }
     await page.keyboard.press('Escape')
     await page.locator('.queue-nav-button').click()
@@ -73,7 +68,7 @@ try {
     const reading = await page.evaluate(() => window.__wwitTest())
     report.runs[run] = { ...report.runs[run], playback: deck.playback, title: deck.title, seconds: deck.duration, session: reading.session }
     if (deck.playback === 'buffer') { await page.locator('.deck-b .play-button').click(); await page.waitForTimeout(1200); report.runs[run].level = await page.evaluate(() => window.__wwitTest().b.level) }
-    if (run === 'with-extension-session') { await page.locator('.queue-nav-button').click(); await page.locator('.relay-strip button').click(); await dialog.waitFor(); await dialog.getByRole('button', { name: 'REMOVE', exact: true }).click(); await page.keyboard.press('Escape') }
+    if (run === 'with-extension-session') { await page.locator('.queue-nav-button').click(); await page.locator('.relay-strip button').click(); await dialog.waitFor(); if (await dialog.getByRole('button', { name: 'REMOVE', exact: true }).count()) await dialog.getByRole('button', { name: 'REMOVE', exact: true }).click(); await page.keyboard.press('Escape') }
   }
   report.browserErrors = errors
   await preview.stop()

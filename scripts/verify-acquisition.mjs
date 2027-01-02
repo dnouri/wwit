@@ -552,6 +552,7 @@ async function sessionExtension(check, entry) {
   // before the page runs, and a script in the page answers the way that content script does, with two cookies.
   const relayStub = () => {
     Object.defineProperty(window, 'chrome', { get: () => undefined, configurable: true })
+    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0', configurable: true })
     window.addEventListener('message', (event) => {
       const data = event.data
       if (event.source !== window || !data || data.type !== 'wwit-youtube-cookies' || data.version !== 1 || typeof data.requestId !== 'string') return
@@ -590,11 +591,16 @@ async function sessionExtension(check, entry) {
     const { page, errors } = await openIn(extensionBrowser, 'ok')
     const consoleLines = []
     page.on('console', (message) => consoleLines.push(message.text()))
-    check('No session is active on a page that has not used the extension', (await hookSession(page)).loaded === false && (await stored(page)) === null)
+    await page.waitForFunction(() => window.__wwitTest().session.loaded === true, undefined, { timeout: 10000 })
+    const adopted = await hookSession(page)
+    check('An installed connector is used at page start, without opening the dialog', adopted.source === 'extension' && adopted.signedIn === true && adopted.count === 2, adopted)
+    check('The queue strip names the extension without a click', (await strip(page)).includes('SESSION · EXTENSION'), await strip(page))
+    check('The adopted session is kept in memory only', (await stored(page)) === null)
 
     const dialog = await openRelay(page)
     await dialog.locator('.relay-extension[data-installed="true"]').waitFor({ timeout: 15000 })
     check('With the connector loaded the dialog offers it', await useButton(dialog).count() === 1)
+    check('The dialog already reports the adopted session', (await sessionStatus(dialog).textContent()).startsWith('Session from the browser extension, 2 cookies, signed in'), await sessionStatus(dialog).textContent())
     const useTarget = await useButton(dialog).evaluate((element) => { const { width, height } = element.getBoundingClientRect().toJSON(); return { width: Math.round(width), height: Math.round(height) } })
     check('USE THE EXTENSION is a touch target', useTarget.width >= 44 && useTarget.height >= 44, useTarget)
 
@@ -647,10 +653,11 @@ async function sessionExtension(check, entry) {
 
     await page.reload()
     await page.getByRole('button', { name: 'TRY DEMO SET', exact: true }).waitFor()
-    check('An extension session does not survive a reload', (await hookSession(page)).loaded === false && !(await strip(page)).includes('SESSION'), await strip(page))
+    await page.waitForFunction(() => window.__wwitTest().session.loaded === true, undefined, { timeout: 10000 })
+    check('After a reload the extension session is read again from the browser', (await hookSession(page)).source === 'extension' && (await hookSession(page)).signedIn === true && (await stored(page)) === null && (await strip(page)).includes('SESSION · EXTENSION'), await hookSession(page))
     const reopened = await openRelay(page)
     await reopened.locator('.relay-extension[data-installed="true"]').waitFor({ timeout: 15000 })
-    check('The dialog after a reload offers the extension and no REMOVE', await useButton(reopened).count() === 1 && await reopened.getByRole('button', { name: 'REMOVE', exact: true }).count() === 0)
+    check('The dialog after a reload offers the extension and REMOVE', await useButton(reopened).count() === 1 && await reopened.getByRole('button', { name: 'REMOVE', exact: true }).count() === 1)
 
     await useButton(reopened).click()
     await reopened.locator('.session-status.is-ok').waitFor()

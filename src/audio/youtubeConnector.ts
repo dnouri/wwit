@@ -125,14 +125,11 @@ function postToWindow(): Promise<unknown> {
   })
 }
 
-/** The transport that answered last, so the next question goes there first. */
-let lastTransport: 'extension' | 'page' | null = null
-
 async function askExtension(timeoutMs: number): Promise<ConnectorAnswer | null> {
   for (const id of CONNECTOR_IDS) {
     try {
       const answer = await send(id, { type: CONNECTOR_MESSAGE_TYPE, version: CONNECTOR_PROTOCOL_VERSION }, timeoutMs)
-      if (isAnswer(answer)) { lastTransport = 'extension'; return answer }
+      if (isAnswer(answer)) return answer
     } catch {
       // This ID is not installed here, or it did not answer; the next one is asked.
     }
@@ -143,20 +140,22 @@ async function askExtension(timeoutMs: number): Promise<ConnectorAnswer | null> 
 async function askPage(): Promise<ConnectorAnswer | null> {
   try {
     const answer = await postToWindow()
-    if (isAnswer(answer)) { lastTransport = 'page'; return answer }
+    if (isAnswer(answer)) return answer
   } catch {
     // No script in this page answered.
   }
   return null
 }
 
-/** Asks the extension by ID, then the page's own window, and settles with the first answer, or null. */
+/**
+ * Asks the connector the way this browser can answer. Chromium and Edge expose `chrome.runtime` to a page only
+ * when an extension lists the page as externally connectable, so there the extension is asked by its ID and a
+ * missing runtime means no connector. Firefox has no page-to-extension call, so the question goes through the
+ * page window to the connector's content script.
+ */
 async function ask(timeoutMs: number): Promise<ConnectorAnswer | null> {
-  const order: Array<() => Promise<ConnectorAnswer | null>> = lastTransport === 'page' ? [askPage, () => askExtension(timeoutMs)] : [() => askExtension(timeoutMs), askPage]
-  for (const transport of order) {
-    const answer = await transport()
-    if (answer) return answer
-  }
+  if (/Firefox\//.test(navigator.userAgent)) return askPage()
+  if (runtime()?.sendMessage) return askExtension(timeoutMs)
   return null
 }
 
@@ -169,6 +168,7 @@ const isAnswer = (answer: unknown): answer is ConnectorAnswer => isRecord(answer
  */
 export async function connectorAvailable(timeoutMs = 1500): Promise<boolean> {
   if ((await ask(timeoutMs)) !== null) return true
+  if (!runtime()?.sendMessage) return false
   return (await ask(timeoutMs * 3)) !== null
 }
 
