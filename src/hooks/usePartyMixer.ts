@@ -22,7 +22,7 @@ const shortTitle = (title: string) => title.length > 28 ? `${title.slice(0, 27).
 const sentence = (start: string, end: string) => (start.length + 1 + end.length <= NOTICE_LENGTH ? `${start} ${end}` : start)
 const cleanFilename = (name: string) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
 const youTubeTrack = (videoId: string, label?: string): LibraryTrack => ({
-  id: uid(), kind: 'youtube', videoId, title: label ?? `YouTube · ${videoId}`, ...(label ? { label } : {}), artist: 'Metadata loads with the audio', source: `https://www.youtube.com/watch?v=${videoId}`,
+  id: uid(), kind: 'youtube', videoId, title: label ?? `YouTube · ${videoId}`, ...(label ? { label } : {}), artist: 'Title loads with the audio', source: `https://www.youtube.com/watch?v=${videoId}`,
 })
 // The one track a fresh queue starts with. The label names it until YouTube's metadata replaces the title.
 const SEEDED_TRACK = { videoId: 'e5PnuIRnJW8', label: 'The World Is Yours' }

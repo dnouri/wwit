@@ -99,7 +99,7 @@ try {
   check('The header shows the WWIT lockup', headerBrand.alt === 'WWIT' && headerBrand.loaded && headerBrand.height >= 28, headerBrand)
   check('The page title names WWIT', (await page.title()).startsWith('WWIT'), await page.title())
   const seeded = await page.locator('.queue-track').evaluateAll((rows) => rows.map((row) => ({ title: row.querySelector('h3')?.textContent, note: row.querySelector('.queue-track-copy p')?.textContent, load: row.querySelector('.queue-load-buttons button')?.getAttribute('aria-label') })))
-  check('A fresh page queues one YouTube track under its provisional label', seeded.length === 1 && seeded[0].title === 'The World Is Yours' && seeded[0].note === 'Metadata loads with the audio' && seeded[0].load === 'Load The World Is Yours on deck A', seeded)
+  check('A fresh page queues one YouTube track under its provisional label', seeded.length === 1 && seeded[0].title === 'The World Is Yours' && seeded[0].note === 'Title loads with the audio' && seeded[0].load === 'Load The World Is Yours on deck A', seeded)
   check('Deck A is visible', await page.getByRole('tabpanel', { name: 'Deck A', exact: true }).isVisible())
   check('Deck B is visible', await page.getByRole('tabpanel', { name: 'Deck B', exact: true }).isVisible())
   check('Mixer is visible', await page.getByRole('region', { name: 'Mixer', exact: true }).isVisible())
@@ -174,11 +174,17 @@ try {
   await page.locator('.queue-nav-button').click()
   check('Mobile queue opens as a modal dialog', await page.getByRole('dialog', { name: 'Track queue', exact: true }).getAttribute('aria-modal') === 'true')
   check('Mobile queue receives focus', await page.evaluate(() => document.activeElement?.closest('.queue-panel') !== null))
-  check('Queue clear action is at least 10 pixels and sits under the list, away from the close button', await page.locator('.queue-footer .icon-text-button').evaluate((element) => {
+  check('Queue clear action is at least 10 pixels and sits on its own row under the note, away from the close button', await page.locator('.queue-actions .icon-text-button').evaluate((element) => {
     const font = parseFloat(getComputedStyle(element).fontSize)
     const clear = element.getBoundingClientRect()
+    const note = document.querySelector('.queue-footer span').getBoundingClientRect()
     const close = document.querySelector('.queue-close').getBoundingClientRect()
-    return font >= 10 && clear.top >= document.querySelector('.queue-list').getBoundingClientRect().bottom - 1 && Math.abs(clear.top - close.top) > 40
+    return font >= 10 && clear.top >= document.querySelector('.queue-list').getBoundingClientRect().bottom - 1 && Math.abs(clear.top - close.top) > 40 && clear.top >= note.bottom - 1 && Math.abs(clear.top - note.top) > 8
+  }))
+  check('The queue note fits on one line beside nothing', await page.locator('.queue-footer span').evaluate((element) => {
+    const range = document.createRange(); range.selectNodeContents(element)
+    const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)))
+    return lines.size === 1 && element.scrollWidth <= element.clientWidth + 1
   }))
   check('The queue button and the panel share one name', (await page.locator('.queue-nav-button span').textContent()) === 'QUEUE' && (await page.locator('.queue-heading h2').textContent()) === 'QUEUE')
   for (let step = 0; step < 12; step += 1) {
