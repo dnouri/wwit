@@ -21,11 +21,6 @@
 .start-strip.is-collapsed { grid-template-rows: 0fr; }
 .start-strip-inner { min-height: 0; overflow: hidden; }
 .start-strip-content { display: flex; flex-direction: column; gap: 12px; padding: 16px 12px; border-bottom: 1px solid var(--line); background: rgba(12,12,12,.88); }
-.start-strip-copy { display: flex; gap: 12px; align-items: flex-start; }
-.start-strip-copy > svg { color: var(--signal-a); flex-shrink: 0; margin-top: 3px; }
-.start-strip-content p { margin: 0; }
-.start-strip-content p strong { display: block; font-size: 15px; font-weight: 600; }
-.start-strip-content p span { display: block; color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
 .start-strip-content > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--signal-a); color: var(--p-ink-0); padding: 0 18px; font: 600 11px 'IBM Plex Mono', monospace; letter-spacing: .08em; align-self: stretch; }
 .mobile-deck-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
 .mobile-deck-tabs button { position: relative; overflow: hidden; background: var(--surface); color: var(--text-secondary); font: 600 11px 'IBM Plex Mono', monospace; letter-spacing: .08em; display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -229,7 +224,7 @@
 .queue-heading > div > span { color: var(--text-faint); font: 11px 'IBM Plex Mono', monospace; }
 .icon-text-button, .queue-close { color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; padding: 0 10px; }
 .queue-inputs { padding: 12px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-.add-audio-button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; border: 1px solid var(--line-strong); background: var(--surface); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .05em; }
+.add-audio-button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line-strong); background: var(--surface); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .05em; }
 .add-audio-button svg:first-child { color: var(--signal-a); }
 .queue-inputs form { margin-top: 12px; }
 .queue-inputs form label { display: block; margin-bottom: 6px; color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .05em; }
@@ -259,7 +254,9 @@
 .queue-load-buttons button:first-child { color: var(--signal-a); }
 .queue-load-buttons button:nth-child(2) { color: var(--signal-b); }
 .queue-load-buttons .queue-remove { color: var(--text-faint); border-color: transparent; }
-.queue-footer { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; line-height: 1.6; text-align: center; }
+.queue-footer { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)) 12px; border-top: 1px solid var(--line); color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; line-height: 1.6; text-align: center; }
+/* CLEAR wipes the queue, so it sits under the list, away from the close button. */
+.queue-footer .icon-text-button { flex: 0 0 auto; min-height: 44px; }
 .app-footer { display: none; }
 
 
@@ -274,7 +271,8 @@
 .help-source-grid { display: grid; gap: 1px; margin: 16px 0 24px; background: var(--line); border: 1px solid var(--line); }
 .help-source-grid article { padding: 18px; background: var(--surface); }
 .help-source-grid article > span { font: 9px 'IBM Plex Mono', monospace; letter-spacing: .1em; }
-.help-source-grid h3, .help-explain h3, .shortcut-section h3 { margin: 7px 0 6px; font-size: 15px; font-weight: 600; }
+.help-source-grid p { margin-top: 8px; }
+.help-explain h3, .shortcut-section h3 { margin: 7px 0 6px; font-size: 15px; font-weight: 600; }
 .help-source-grid p, .help-explain p, .help-explain li { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.75; }
 .help-explain { padding: 18px 0; border-top: 1px solid var(--line); }
 .help-explain a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 8px; color: var(--signal-b); font: 10px 'IBM Plex Mono', monospace; text-decoration: underline; text-underline-offset: 4px; }
@@ -301,7 +299,7 @@
 .relay-drag-handle { display: none; }
 .relay-dialog > header { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); background: #0a0a0a; }
 .relay-dialog > header span { color: var(--signal-b); font: 8px 'IBM Plex Mono', monospace; letter-spacing: .16em; }
-.relay-dialog > header h2 { margin: 5px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.relay-dialog > header h2 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
 .relay-dialog > header button { width: 44px; flex: 0 0 44px; display: grid; place-items: center; border: 1px solid var(--line); color: var(--text-secondary); }
 .relay-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px calc(20px + env(safe-area-inset-bottom)); }
 .relay-lede { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.7; }
@@ -311,6 +309,7 @@
 .relay-dialog input:focus-visible { outline-color: var(--signal-b); outline-offset: 2px; }
 .relay-hint { margin: 12px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.65; }
 .relay-hint code { color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; }
+.relay-connector-link { color: var(--signal-b); text-decoration: underline; text-underline-offset: 3px; }
 .relay-status { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: 10px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
 .relay-status.is-ok { color: var(--signal-a); }
 .relay-status.is-error { color: var(--p-warning); }
@@ -387,6 +386,11 @@
   .waveform-wrap { height: 124px; }
 }
 
+/* A phone has no keyboard to list. */
+@media (max-width: 719px) {
+  .shortcut-section { display: none; }
+}
+
 @media (min-width: 720px) and (max-width: 1023px) {
   .topbar { padding: 10px 20px; }
   .mobile-deck-tabs { max-width: 560px; width: calc(100% - 32px); margin: 16px auto 0; border: 1px solid var(--line); }
@@ -408,7 +412,6 @@
   .top-actions { gap: 7px; }
   .top-actions button { min-height: 44px; }
   .start-strip-content { padding-left: max(20px, calc((100vw - 1720px) / 2)); padding-right: max(20px, calc((100vw - 1720px) / 2)); }
-  .start-strip p strong { font-size: 16px; }
   .mobile-deck-tabs, .mobile-mixer { display: none; }
   .app-main { max-width: 1800px; margin: 0 auto; padding: 14px 16px 0; }
   .performance-grid { grid-template-columns: minmax(0, 1fr) 236px minmax(0, 1fr); align-items: stretch; gap: 12px; }

@@ -107,6 +107,8 @@ try {
   check('Empty decks offer an audio action', await page.locator('.deck-a .waveform-empty').evaluate((element) => element.getBoundingClientRect().height >= 44))
   const disabled = await page.locator('.deck-a .play-button, .performance-grid .mix-now-button').evaluateAll((elements) => elements.map((element) => ({ disabled: element.disabled, opacity: getComputedStyle(element).opacity, color: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor })))
   check('Disabled transport buttons keep neutral, readable styling', disabled.every((element) => element.disabled && element.opacity === '1' && element.color === 'rgba(240, 240, 240, 0.64)' && element.background === 'rgb(20, 20, 20)'), disabled)
+  const emptyDeck = { title: (await page.locator('.deck-a h2').textContent()).trim(), action: (await page.locator('.deck-a .waveform-empty').textContent()).trim(), footnote: (await page.locator('.deck-a .deck-footnote').textContent()).trim(), subtitles: await page.locator('.deck-a .deck-title-block p').count(), eyebrow: (await page.locator('.deck-a .deck-eyebrow').textContent()).trim() }
+  check('The empty deck names itself and offers one action', emptyDeck.title === 'Deck A is empty' && emptyDeck.action === 'ADD A TRACK' && emptyDeck.footnote === '' && emptyDeck.subtitles === 0 && emptyDeck.eyebrow === 'EMPTY', emptyDeck)
   await page.locator('.deck-a .waveform-empty').click()
   check('The empty-deck action opens the queue', await page.getByRole('dialog', { name: 'Track queue' }).isVisible())
   const queueActionFonts = await page.locator('.add-links-button, .relay-strip button, .queue-empty button').evaluateAll((elements) => elements.map((element) => parseFloat(getComputedStyle(element).fontSize)))
@@ -171,7 +173,13 @@ try {
   await page.locator('.queue-nav-button').click()
   check('Mobile queue opens as a modal dialog', await page.getByRole('dialog', { name: 'Track queue', exact: true }).getAttribute('aria-modal') === 'true')
   check('Mobile queue receives focus', await page.evaluate(() => document.activeElement?.closest('.queue-panel') !== null))
-  check('Queue clear action is at least 10 pixels', await page.locator('.queue-heading .icon-text-button').evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 10))
+  check('Queue clear action is at least 10 pixels and sits under the list, away from the close button', await page.locator('.queue-footer .icon-text-button').evaluate((element) => {
+    const font = parseFloat(getComputedStyle(element).fontSize)
+    const clear = element.getBoundingClientRect()
+    const close = document.querySelector('.queue-close').getBoundingClientRect()
+    return font >= 10 && clear.top >= document.querySelector('.queue-list').getBoundingClientRect().bottom - 1 && Math.abs(clear.top - close.top) > 40
+  }))
+  check('The queue button and the panel share one name', (await page.locator('.queue-nav-button span').textContent()) === 'QUEUE' && (await page.locator('.queue-heading h2').textContent()) === 'QUEUE')
   for (let step = 0; step < 12; step += 1) {
     await page.keyboard.press('Tab')
     check(`Mobile queue traps Tab ${step + 1}`, await page.evaluate(() => document.activeElement?.closest('.queue-panel') !== null))

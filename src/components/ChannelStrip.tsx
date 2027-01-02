@@ -13,7 +13,8 @@ export default function ChannelStrip({ deck, onChange, getSnapshot }: Props) {
   const stateRef = useRef({ deck, getSnapshot })
   // EQ, filter, and the meter act on samples, so they exist only while a deck has samples.
   const hasSignal = isBufferDeck(deck)
-  const label = hasSignal ? 'CHANNEL' : isEmbedDeck(deck) ? 'PLAYER LEVEL' : deck.playback.kind === 'loading' ? 'LOADING' : 'NO SIGNAL'
+  // With samples the strip is named after its deck; without them, the space stays empty until there is something to say.
+  const label = hasSignal ? `DECK ${deck.id}` : isEmbedDeck(deck) ? 'PLAYER LEVEL' : deck.playback.kind === 'loading' ? 'LOADING' : ''
 
   useEffect(() => {
     stateRef.current = { deck, getSnapshot }
@@ -40,8 +41,7 @@ export default function ChannelStrip({ deck, onChange, getSnapshot }: Props) {
   return (
     <div className={`channel-strip channel-${deck.id.toLowerCase()}`}>
       <div className="channel-heading">
-        <strong>{deck.id}</strong>
-        <span>{label}</span>
+        <strong>{label}</strong>
       </div>
       <div className="eq-row">
         <Knob label="HIGH" value={deck.high} min={-28} max={8} display={`${deck.high > 0 ? '+' : ''}${deck.high.toFixed(0)}`} onChange={(value) => onChange('high', value)} disabled={!hasSignal} accent={deck.id === 'A' ? 'lime' : 'cyan'} />

@@ -16,7 +16,7 @@ export default function Mixer({ decks, mixer, mobileDeck, compact = false }: Pro
   return (
     <section className={`mixer-shell ${compact ? 'mixer-compact' : ''}`} aria-label="Mixer">
       <div className="mixer-heading">
-        <span>{mobileDeck ? `CHANNEL ${mobileDeck}` : 'MIX / SYNC'}</span>
+        <span>{mobileDeck ? `DECK ${mobileDeck}` : 'MIXER'}</span>
         <Knob label="MASTER" value={mixer.settings.master} min={0} max={1} defaultValue={0.9} display={`${Math.round(mixer.settings.master * 100)}%`} onChange={mixer.changeMaster} />
       </div>
 

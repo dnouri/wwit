@@ -36,7 +36,7 @@ try {
     await page.getByRole('button', { name: 'TRY DEMO SET', exact: true }).waitFor()
     await page.locator('.queue-nav-button').click()
     await page.locator('.relay-strip button').click()
-    const dialog = page.getByRole('dialog', { name: 'Audio relay' })
+    const dialog = page.getByRole('dialog', { name: 'YouTube relay' })
     await dialog.waitFor()
     await dialog.getByLabel('RELAY ADDRESS').fill(relay)
     await dialog.getByRole('button', { name: 'SAVE', exact: true }).click().catch(() => {})

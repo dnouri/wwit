@@ -212,7 +212,7 @@ export function usePartyMixer() {
       notify('No playable audio files. Use MP3, WAV, M4A, OGG, FLAC, AAC or Opus.', 'warning')
       return
     }
-    const tracks = supported.map((file): LibraryTrack => ({ id: uid(), kind: 'local', title: cleanFilename(file.name) || 'Untitled track', artist: 'Local audio', source: file.name, file }))
+    const tracks = supported.map((file): LibraryTrack => ({ id: uid(), kind: 'local', title: cleanFilename(file.name) || 'Untitled track', artist: 'Your file', source: file.name, file }))
     commitQueue((current) => [...current, ...tracks])
     notify(`${tracks.length} ${tracks.length === 1 ? 'track added' : 'tracks added'}. Load a deck or turn on Auto mix.`)
   }
@@ -350,7 +350,7 @@ export function usePartyMixer() {
 
   function makeDemoTrack(demoId: 'midnight' | 'chrome'): LibraryTrack {
     const midnight = demoId === 'midnight'
-    return { id: uid(), kind: 'demo', demoId, title: midnight ? 'Neon District' : 'Glass Transit', artist: 'WWIT original loop', source: 'Generated on this device', bpm: midnight ? 120 : 126, bpmExact: midnight ? 120 : 126, beatOffset: 0, confidence: 1, duration: midnight ? 32 : (64 * 60) / 126 }
+    return { id: uid(), kind: 'demo', demoId, title: midnight ? 'Neon District' : 'Glass Transit', artist: 'Demo loop', source: 'Generated on this device', bpm: midnight ? 120 : 126, bpmExact: midnight ? 120 : 126, beatOffset: 0, confidence: 1, duration: midnight ? 32 : (64 * 60) / 126 }
   }
 
   async function loadDemoSet() {
@@ -826,7 +826,7 @@ export function usePartyMixer() {
   async function dropOnDeck(id: DeckId, files: File[], text: string) {
     if (files.length) {
       const file = files[0]
-      await loadTrack(id, { id: uid(), kind: 'local', title: cleanFilename(file.name), artist: 'Local audio', source: file.name, file }, false, false)
+      await loadTrack(id, { id: uid(), kind: 'local', title: cleanFilename(file.name), artist: 'Your file', source: file.name, file }, false, false)
       if (files.length > 1) addFiles(files.slice(1))
       return
     }

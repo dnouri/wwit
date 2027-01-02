@@ -95,11 +95,11 @@ async function acquiredOk(check) {
   const b = await deckState(page)
   check('Acquired audio is a buffer deck with real analysis', b.playback === 'buffer' && b.source === 'youtube' && Math.abs(b.bpm - 120) <= 2 && b.duration === 12 && b.peaksMax > 0, { playback: b.playback, bpm: b.bpm, duration: b.duration, peaksMax: Number(b.peaksMax.toFixed(3)) })
   const deck = deckOf(page)
-  check('The eyebrow names the source and its capability', (await deck.locator('.deck-eyebrow').textContent()).includes('YOUTUBE · FULL DSP'), await deck.locator('.deck-eyebrow').textContent())
+  check('The eyebrow names the source', (await deck.locator('.deck-eyebrow').textContent()).trim() === 'YOUTUBE', await deck.locator('.deck-eyebrow').textContent())
   check('No embed is mounted for acquired audio', await deck.locator('.youtube-stage').count() === 0)
   check('The waveform is a live seek control', await deck.locator('.waveform-canvas').getAttribute('tabindex') === '0')
   check('Key lock and loops are enabled', !(await deck.getByRole('button', { name: 'KEY', exact: true }).isDisabled()) && !(await deck.getByRole('button', { name: '4', exact: true }).isDisabled()))
-  check('The channel strip meters the acquired samples', (await page.locator('.performance-grid .channel-b .channel-heading').textContent()).includes('CHANNEL'))
+  check('The channel strip names its deck once the samples are in', (await page.locator('.performance-grid .channel-b .channel-heading').textContent()).trim() === 'DECK B')
   await deck.locator('.play-button').click()
   await page.waitForFunction(() => window.__wwitTest().b.position > 0.6, undefined, { timeout: 6000 })
   const playing = await deckState(page)
@@ -283,7 +283,7 @@ async function fallsBack(check, entry, { mode, why, relay, title }) {
   const deck = deckOf(page)
   await deck.locator('.youtube-stage').waitFor()
   check('The official embed takes the stage', await deck.locator('.youtube-stage').isVisible())
-  check('The eyebrow announces the fallback', (await deck.locator('.deck-eyebrow').textContent()).includes('YOUTUBE · EMBED FALLBACK'), await deck.locator('.deck-eyebrow').textContent())
+  check('The eyebrow announces the YouTube player', (await deck.locator('.deck-eyebrow').textContent()).trim() === 'YOUTUBE PLAYER' && (await deck.locator('.deck-title-block p').textContent()).includes('Plays in the YouTube player'), await deck.locator('.deck-eyebrow').textContent())
   const capability = await deck.locator('.deck-eyebrow').evaluate((element) => getComputedStyle(element).color)
   check('The capability drop is amber with an icon', capability === 'rgb(255, 204, 102)' && await deck.locator('.deck-eyebrow svg').count() >= 2, capability)
   check('The footnote is legible', await deck.locator('.deck-footnote').evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 11 && getComputedStyle(element).color === 'rgba(240, 240, 240, 0.64)'))
@@ -335,7 +335,7 @@ async function relaySettings(check, entry) {
   const trigger = deck.getByRole('button', { name: 'RELAY', exact: true })
   const savedBefore = await page.evaluate(() => localStorage.getItem('wwit-youtube-relay'))
   await trigger.click()
-  const dialog = page.getByRole('dialog', { name: 'Audio relay' })
+  const dialog = page.getByRole('dialog', { name: 'YouTube relay' })
   await dialog.waitFor()
   check('RELAY opens the settings dialog', await dialog.isVisible())
   check('Focus moves into the dialog', await page.evaluate(() => document.activeElement?.closest('.relay-dialog') !== null && document.activeElement.tagName === 'INPUT'))
@@ -347,13 +347,13 @@ async function relaySettings(check, entry) {
   check('The queue strip names the relay in use', (await page.locator('.relay-strip').textContent()).includes(`RELAY · ${labelOf(prefilled)}`), await page.locator('.relay-strip').textContent())
 
   await address.fill('ftp://relay.example')
-  await dialog.getByRole('button', { name: 'TEST RELAY' }).click()
+  await dialog.getByRole('button', { name: 'TEST', exact: true }).click()
   await page.locator('.relay-status.is-error').waitFor()
   check('An invalid address is explained with an icon and an alert', /http/.test(await page.locator('.relay-status').textContent()) && await page.locator('.relay-status[role="alert"] svg').count() === 1, await page.locator('.relay-status').textContent())
 
   await address.fill('http://127.0.0.1:8787/ytdlp-proxy/')
   await key.fill('s3cret-key')
-  await dialog.getByRole('button', { name: 'TEST RELAY' }).click()
+  await dialog.getByRole('button', { name: 'TEST', exact: true }).click()
   await page.locator('.relay-status.is-ok').waitFor()
   const keyed = probed.filter((probe) => probe.key === 's3cret-key')
   check('TEST RELAY contacts YouTube through the relay with the key', keyed.length === 1 && decodeURIComponent(keyed[0].url).includes('https://www.youtube.com/robots.txt'), probed)
@@ -406,7 +406,7 @@ async function sessionFile(check) {
   const openRelay = async () => {
     await page.locator('.queue-nav-button').click()
     await page.locator('.relay-strip button').click()
-    const dialog = page.getByRole('dialog', { name: 'Audio relay' })
+    const dialog = page.getByRole('dialog', { name: 'YouTube relay' })
     await dialog.waitFor()
     return dialog
   }
@@ -416,8 +416,8 @@ async function sessionFile(check) {
   check('The queue strip shows no session before one is loaded', !(await strip()).includes('SESSION') && (await hookSession()).loaded === false, await strip())
 
   const dialog = await openRelay()
-  await dialog.getByRole('heading', { name: 'YOUTUBE SESSION' }).waitFor()
-  check('The session section explains the sign-in and the risk', (await dialog.locator('.relay-session-help').textContent()).includes('whoever runs the relay can use your YouTube session'))
+  await dialog.getByRole('heading', { name: 'YOUTUBE SIGN-IN' }).waitFor()
+  check('The session section explains the sign-in and the risk', (await dialog.locator('.relay-session-help').textContent()).includes('use your YouTube account. Remove it when done.'))
   check('Without a session the section offers no REMOVE button', await dialog.getByRole('button', { name: 'REMOVE', exact: true }).count() === 0)
   const sessionControls = await dialog.locator('.relay-session-actions').evaluate((element) => [...element.querySelectorAll('button, input')].map((control) => ({ width: Math.round(control.getBoundingClientRect().width), height: Math.round(control.getBoundingClientRect().height) })))
   check('The file control is a touch target', sessionControls.length === 1 && sessionControls[0].width >= 44 && sessionControls[0].height >= 44, sessionControls)
@@ -520,7 +520,7 @@ async function sessionExtension(check, entry) {
   const openRelay = async (page) => {
     await page.locator('.queue-nav-button').click()
     await page.locator('.relay-strip button').click()
-    const dialog = page.getByRole('dialog', { name: 'Audio relay' })
+    const dialog = page.getByRole('dialog', { name: 'YouTube relay' })
     await dialog.waitFor()
     return dialog
   }
@@ -538,8 +538,9 @@ async function sessionExtension(check, entry) {
   const dialog = await openRelay(plain.page)
   await plain.page.waitForFunction(() => document.querySelector('.relay-extension')?.getAttribute('data-installed') !== 'unknown', undefined, { timeout: 15000 })
   const notInstalled = await extensionLine(dialog).textContent()
-  check('Without the connector the dialog says it is not installed', notInstalled.includes('Install the WWIT Connector from https://github.com/dnouri/wwit-connector/releases, then reload this page.') && await useButton(dialog).count() === 0, notInstalled)
-  check('The install steps name the releases page as text', await extensionLine(dialog).locator('a').count() === 0)
+  check('Without the connector the dialog says so and links to its releases', notInstalled.includes('Install the WWIT Connector, then reload this page.') && await useButton(dialog).count() === 0, notInstalled)
+  const installLink = extensionLine(dialog).locator('a')
+  check('The install steps link the connector to its releases page in a new tab', await installLink.count() === 1 && (await installLink.getAttribute('href')) === 'https://github.com/dnouri/wwit-connector/releases' && (await installLink.getAttribute('target')) === '_blank' && (await installLink.getAttribute('rel')) === 'noreferrer')
   check('The dialog without the extension has no errors', plain.errors.length === 0, plain.errors)
   await plain.context.close()
 
@@ -655,7 +656,7 @@ async function missingRelay(check) {
   check('The mobile tab marks the deck as needing attention', await page.getByRole('tab', { name: /DECK B.*needs attention/ }).count() === 1 && await page.locator('.mobile-deck-tabs .attention-dot').count() === 1)
   await showDeck(page, 'b', 390)
   await deckOf(page).getByRole('button', { name: 'RELAY', exact: true }).click()
-  check('RELAY opens the settings dialog from the card', await page.getByRole('dialog', { name: 'Audio relay' }).isVisible())
+  check('RELAY opens the settings dialog from the card', await page.getByRole('dialog', { name: 'YouTube relay' }).isVisible())
   check('No browser, console, or network errors', errors.length === 0, errors)
 }
 
@@ -749,7 +750,7 @@ async function responsive(check, entry) {
     await shot(fallback.page, `fallback-${width}`)
 
     await deckOf(fallback.page).getByRole('button', { name: 'RELAY', exact: true }).click()
-    const dialog = fallback.page.getByRole('dialog', { name: 'Audio relay' })
+    const dialog = fallback.page.getByRole('dialog', { name: 'YouTube relay' })
     await dialog.waitFor()
     await settleAnimations(dialog)
     const fitsDialog = await fits(fallback.page)

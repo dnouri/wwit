@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, Check, Info, KeyRound, Link2, LoaderCircle, Pause, Play, Youtube } from 'lucide-react'
+import { AlertTriangle, Info, KeyRound, Link2, LoaderCircle, Pause, Play, Youtube } from 'lucide-react'
 import Waveform from './Waveform'
 import JogWheel from './JogWheel'
 import LoadRing from './LoadRing'
@@ -42,15 +42,18 @@ function BpmEditor({ deck, onChange }: { deck: DeckState; onChange: (bpm: number
 
 function Eyebrow({ deck }: { deck: DeckState }) {
   const { playback, track } = deck
-  const source = !track ? 'NO SOURCE' : track.kind === 'youtube' ? 'YOUTUBE' : track.kind === 'demo' ? 'DEMO' : 'LOCAL'
-  const capability = !track ? '' : playback.kind === 'loading' ? STAGE_LABEL[playback.progress.stage] : playback.kind === 'failed' ? 'LOAD FAILED' : isEmbedDeck(deck) ? 'EMBED FALLBACK' : 'FULL DSP'
+  // The eyebrow names what the deck plays and, when it matters, how: the YouTube player when the audio could not be fetched.
+  const label = !track ? 'EMPTY'
+    : playback.kind === 'loading' ? STAGE_LABEL[playback.progress.stage]
+    : playback.kind === 'failed' ? 'LOAD FAILED'
+    : isEmbedDeck(deck) ? 'YOUTUBE PLAYER'
+    : track.kind === 'youtube' ? 'YOUTUBE' : track.kind === 'demo' ? 'DEMO LOOP' : 'LOCAL FILE'
   const broken = playback.kind === 'failed' || (playback.kind === 'embed' && playback.playerError)
   return (
     <div className="deck-eyebrow" aria-live="polite">
-      {track?.kind === 'youtube' ? <Youtube size={12} /> : track ? <span className="source-dot" /> : null}
-      <span>{[source, capability].filter(Boolean).join(' · ')}</span>
+      {track?.kind === 'youtube' ? <Youtube size={12} /> : null}
+      <span>{label}</span>
       {deck.analysis === 'analyzing' && <LoaderCircle size={12} className="spin" />}
-      {deck.analysis === 'ready' && isBufferDeck(deck) && <Check size={12} />}
       {broken ? <AlertTriangle size={12} /> : isEmbedDeck(deck) ? <Info size={12} /> : null}
     </div>
   )
@@ -73,7 +76,8 @@ export default function Deck({ deck, mixer, onOpenRelay, onOpenQueue, mobileActi
       ? playback.error.message
       : loading
         ? track?.kind === 'youtube' ? track.artist : track?.kind === 'local' ? 'Decoding on this device' : 'Synthesizing on this device'
-        : track?.artist || 'Drop a track here, or choose from the queue.'
+        : track?.kind === 'youtube' && isEmbedDeck(deck) ? 'Plays in the YouTube player. Speed, EQ and loops are off.'
+        : track?.artist
 
   const footnote = loading
     ? track?.kind === 'youtube' ? 'Full DSP starts when the audio arrives' : track?.kind === 'local' ? 'Decoding audio on this device' : 'Synthesizing the demo loop'
@@ -84,8 +88,8 @@ export default function Deck({ deck, mixer, onOpenRelay, onOpenQueue, mobileActi
         : deck.analysis === 'analyzing'
           ? 'Analyzing tempo and beat grid on this device'
           : deck.confidence != null
-            ? `Beat grid confidence ${Math.round(deck.confidence * 100)}%`
-            : deck.bpm ? 'Manual beat grid · adjust BPM anytime' : 'Drop audio to analyze BPM locally'
+            ? `Beat grid ${Math.round(deck.confidence * 100)}%`
+            : deck.bpm ? 'Manual beat grid · adjust BPM anytime' : ''
 
   return (
     <section
@@ -105,8 +109,8 @@ export default function Deck({ deck, mixer, onOpenRelay, onOpenQueue, mobileActi
         <div className={`deck-monogram ${deck.id === 'A' ? 'lime-bg' : 'cyan-bg'}`}>{deck.id}</div>
         <div className="deck-title-block">
           <Eyebrow deck={deck} />
-          <h2>{displayTitle || `Deck ${deck.id} is ready`}</h2>
-          <p>{subtitle}</p>
+          <h2>{displayTitle || `Deck ${deck.id} is empty`}</h2>
+          {subtitle && <p>{subtitle}</p>}
         </div>
         <BpmEditor key={`${track?.id || 'empty'}:${deck.bpm ?? ''}`} deck={deck} onChange={(bpm) => mixer.setManualBpm(deck.id, bpm)} />
       </header>

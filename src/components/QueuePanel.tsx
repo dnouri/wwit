@@ -22,18 +22,17 @@ export default function QueuePanel({ mixer, mobileOpen, onClose, onDemo, onOpenR
   return (
     <aside ref={panel} className={`queue-panel ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Track queue" aria-hidden={!mobileOpen} inert={!mobileOpen} aria-modal={mobileOpen || undefined} role={mobileOpen ? 'dialog' : undefined}>
       <div className="queue-heading">
-        <div><ListMusic size={17} /><h2>UP NEXT</h2><span>{mixer.queue.length.toString().padStart(2, '0')}</span></div>
+        <div><ListMusic size={17} /><h2>QUEUE</h2><span>{mixer.queue.length.toString().padStart(2, '0')}</span></div>
         <div>
-          {mixer.queue.length > 0 && <button className="icon-text-button" onClick={mixer.clearQueue}>CLEAR</button>}
           <button className="queue-close" onClick={onClose} aria-label="Close queue"><X size={20} /></button>
         </div>
       </div>
 
       <div className="queue-inputs">
         <input ref={fileInput} type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.opus" multiple hidden onChange={(event) => { mixer.addFiles(Array.from(event.target.files || [])); event.target.value = '' }} />
-        <button className="add-audio-button" onClick={() => fileInput.current?.click()}><FileAudio size={17} /> ADD AUDIO FILES <Plus size={15} /></button>
+        <button className="add-audio-button" onClick={() => fileInput.current?.click()}><FileAudio size={17} /> ADD FILES <Plus size={15} /></button>
         <form onSubmit={(event) => { event.preventDefault(); if (links.trim()) { mixer.addYouTubeLinks(links); setLinks('') } }}>
-          <label htmlFor="youtube-links">YOUTUBE URLS · ONE PER LINE OR SPACE</label>
+          <label htmlFor="youtube-links">YOUTUBE LINKS · ONE PER LINE</label>
           <textarea id="youtube-links" value={links} onChange={(event) => setLinks(event.target.value)} placeholder="https://youtube.com/watch?v=…" rows={2} />
           <button type="submit" className="add-links-button" disabled={!links.trim()}><Youtube size={16} /> ADD TO QUEUE</button>
         </form>
@@ -65,12 +64,15 @@ export default function QueuePanel({ mixer, mobileOpen, onClose, onDemo, onOpenR
             <div className="queue-load-buttons">
               <button onClick={() => { void mixer.loadTrack('A', track); onClose() }} aria-label={`Load ${track.title} on deck A`}>A</button>
               <button onClick={() => { void mixer.loadTrack('B', track); onClose() }} aria-label={`Load ${track.title} on deck B`}>B</button>
-              <button className="queue-remove" onClick={() => mixer.removeFromQueue(track.id)} aria-label={`Remove ${track.title} from queue`}><Trash2 size={14} /></button>
+              <button className="queue-remove" onClick={() => mixer.removeFromQueue(track.id)} aria-label={`Remove ${track.title} from queue`}><Trash2 size={16} /></button>
             </div>
           </article>
         ))}
       </div>
-      <div className="queue-footer">LOCAL FILES STAY ON DEVICE · YOUTUBE AUDIO VIA YOUR RELAY</div>
+      <div className="queue-footer">
+        <span>FILES STAY IN THIS DEVICE · YOUTUBE VIA YOUR RELAY</span>
+        {mixer.queue.length > 0 && <button className="icon-text-button" onClick={mixer.clearQueue}>CLEAR</button>}
+      </div>
     </aside>
   )
 }

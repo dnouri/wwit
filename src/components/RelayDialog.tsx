@@ -21,7 +21,7 @@ type SessionStatus = { kind: 'empty' | 'ok' | 'warn' | 'error'; text: string }
 // extension and counts the cookies; a cookie value never reaches the interface.
 function storedSessionStatus(): SessionStatus {
   const session = readYouTubeSession()
-  if (!session) return { kind: 'empty', text: 'No session loaded.' }
+  if (!session) return { kind: 'empty', text: 'No sign-in loaded.' }
   const { signedIn, count } = sessionSummary(session)
   const from = session.source === 'extension' ? 'the browser extension' : session.name
   // The connector could not be reached before the last load, so the job used the earlier answer.
@@ -34,9 +34,6 @@ function storedSessionStatus(): SessionStatus {
   }
 }
 
-// The one sentence that tells a visitor without the connector how to get it. Its link is left for the
-// coordinator to fill in once the extension's repository exists.
-const CONNECTOR_INSTALL_STEPS = 'Install the WWIT Connector from https://github.com/dnouri/wwit-connector/releases, then reload this page.' 
 
 function RelayForm({ onClose, onSaved, onSession, notify }: Pick<Props, 'onClose' | 'onSaved' | 'onSession' | 'notify'>) {
   const panel = useRef<HTMLElement>(null)
@@ -143,21 +140,19 @@ function RelayForm({ onClose, onSaved, onSession, notify }: Pick<Props, 'onClose
       <section ref={panel} className="relay-dialog" role="dialog" aria-modal="true" aria-labelledby="relay-title">
         <div className="relay-drag-handle" aria-hidden="true" />
         <header>
-          <div><span>YOUTUBE AUDIO</span><h2 id="relay-title">Audio relay</h2></div>
+          <h2 id="relay-title">YouTube relay</h2>
           <button onClick={onClose} aria-label="Close relay settings"><X size={21} /></button>
         </header>
         <div className="relay-body">
-          <p className="relay-lede">WWIT runs yt-dlp inside this browser. A relay forwards its requests to YouTube. Local files never touch it, and whoever runs the relay can see which videos you load.</p>
+          <p className="relay-lede">A relay sends YouTube audio to this page. Your files never use it. The relay can see which videos you load.</p>
           <label className="relay-field">RELAY ADDRESS
             <input data-autofocus value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://party.example/ytdlp-proxy" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           </label>
-          <label className="relay-field">ACCESS KEY <small>OPTIONAL</small>
-            <input type="password" value={key} onChange={(event) => setKey(event.target.value)} autoComplete="off" placeholder="Only if your relay asks for one" />
+          <label className="relay-field">ACCESS KEY (OPTIONAL)
+            <input type="password" value={key} onChange={(event) => setKey(event.target.value)} autoComplete="off" placeholder="If your relay asks for one" />
           </label>
           <p className="relay-hint">
-            {isLoopbackHost(location.hostname)
-              ? <>This machine serves one under <code>npm run dev</code> and <code>npm run preview</code>. A hosted site needs its own.</>
-              : <>Run <code>npm run relay</code> on a machine you trust, or deploy <code>server/worker.mjs</code>, then enter its address.</>}
+            {isLoopbackHost(location.hostname) ? null : <>Run <code>npm run relay</code> on a machine you trust, or deploy <code>server/worker.mjs</code>, then enter its address.</>}
           </p>
           <p className={`relay-status is-${status.kind}`} role={status.kind === 'error' ? 'alert' : 'status'}>
             {status.kind === 'testing' && <LoaderCircle size={13} className="spin" />}
@@ -166,7 +161,7 @@ function RelayForm({ onClose, onSaved, onSession, notify }: Pick<Props, 'onClose
           </p>
           <div className="relay-actions">
             {stored && <button className="relay-clear" onClick={clear}>CLEAR</button>}
-            <button className="relay-test" onClick={() => void test()} disabled={status.kind === 'testing' || !url.trim()}>TEST RELAY</button>
+            <button className="relay-test" onClick={() => void test()} disabled={status.kind === 'testing' || !url.trim()}>TEST</button>
             <button className="relay-save" onClick={save} disabled={!url.trim()}>SAVE</button>
           </div>
 
@@ -183,12 +178,12 @@ function RelayForm({ onClose, onSaved, onSession, notify }: Pick<Props, 'onClose
               void loadCookies(event.dataTransfer.files[0])
             }}
           >
-            <h3 id="relay-session-title" className="relay-session-title">YOUTUBE SESSION</h3>
-            <p className="relay-hint relay-session-help">YouTube asks some networks to sign in. Use the WWIT Connector if it is installed, or export the cookies of a signed-in YouTube window as cookies.txt and load them here. The cookies travel through your relay, and whoever runs the relay can use your YouTube session. Remove them when you are done.</p>
+            <h3 id="relay-session-title" className="relay-session-title">YOUTUBE SIGN-IN</h3>
+            <p className="relay-hint relay-session-help">If YouTube asks you to sign in, use the Connector or load a sign-in file. It travels through the relay, which can then use your YouTube account. Remove it when done.</p>
             <div className="relay-extension" data-installed={connector === null ? 'unknown' : connector}>
-              <span className="relay-extension-label">BROWSER EXTENSION</span>
+              <span className="relay-extension-label">CONNECTOR</span>
               {connector === null && <span className="relay-hint">Checking for the WWIT Connector…</span>}
-              {connector === false && <span className="relay-hint">{CONNECTOR_INSTALL_STEPS}</span>}
+              {connector === false && <span className="relay-hint">Install the <a className="relay-connector-link" href="https://github.com/dnouri/wwit-connector/releases" target="_blank" rel="noreferrer">WWIT Connector</a>, then reload this page.</span>}
               {connector === true && (
                 <button className="relay-extension-use" onClick={() => void adoptExtension()} disabled={usingExtension}>
                   {usingExtension ? 'ASKING…' : 'USE THE EXTENSION'}

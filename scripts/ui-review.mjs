@@ -132,7 +132,7 @@ try {
     const relayPage = await open({ width, height, touch })
     await relayPage.locator('.queue-nav-button').click()
     await relayPage.locator('.relay-strip button').click()
-    await relayPage.getByRole('dialog', { name: 'Audio relay' }).waitFor()
+    await relayPage.getByRole('dialog', { name: 'YouTube relay' }).waitFor()
     await capture(relayPage, 'relay', width)
     await relayPage.context().close()
 

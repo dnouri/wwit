@@ -33,7 +33,7 @@ try {
   await page.goto(`${preview.target}/?verify=1`)
   await page.locator('.queue-nav-button').click()
   await page.locator('.relay-strip button').click()
-  const dialog = page.getByRole('dialog', { name: 'Audio relay' })
+  const dialog = page.getByRole('dialog', { name: 'YouTube relay' })
   await dialog.waitFor()
   if (withSession) await dialog.getByLabel('Load cookies.txt').setInputFiles(cookiesPath)
   await dialog.getByLabel('RELAY ADDRESS').fill(relayUrl)

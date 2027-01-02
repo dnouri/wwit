@@ -211,7 +211,7 @@ async function openRelayDialog(page) {
   const trigger = page.locator('.relay-strip button')
   await trigger.waitFor({ state: 'visible' })
   await trigger.click()
-  const dialog = page.getByRole('dialog', { name: 'Audio relay' })
+  const dialog = page.getByRole('dialog', { name: 'YouTube relay' })
   await dialog.waitFor()
   return dialog
 }
@@ -360,7 +360,7 @@ try {
       })
 
       await address.fill(relayB.url)
-      await dialog.getByRole('button', { name: 'TEST RELAY' }).click()
+      await dialog.getByRole('button', { name: 'TEST', exact: true }).click()
       await page.locator('.relay-status.is-ok').waitFor()
       const statusText = await page.locator('.relay-status').textContent()
       check('TEST RELAY reports success for the loopback HTTP relay', statusText === 'Relay reachable. YouTube answered.', statusText)
@@ -470,7 +470,7 @@ try {
       const keyInput = dialog.getByLabel(/ACCESS KEY/)
       await address.fill(relayD.url)
       await keyInput.fill('wrong-key')
-      await dialog.getByRole('button', { name: 'TEST RELAY' }).click()
+      await dialog.getByRole('button', { name: 'TEST', exact: true }).click()
       await page.locator('.relay-status.is-error').waitFor()
       const wrongDialogText = await page.locator('.relay-status').textContent()
       check('The dialog reports the rejection of a wrong key', wrongDialogText === 'The relay rejected this page or the access key. Check the relay address and key.', wrongDialogText)
@@ -514,7 +514,7 @@ try {
       })
 
       await keyInput.fill(KEY)
-      await dialog.getByRole('button', { name: 'TEST RELAY' }).click()
+      await dialog.getByRole('button', { name: 'TEST', exact: true }).click()
       await page.locator('.relay-status.is-ok').waitFor()
       const rightDialogText = await page.locator('.relay-status').textContent()
       const forwarded = forwardedProbes.at(-1)
@@ -618,7 +618,7 @@ try {
       })
 
       await address.fill(tlsProxy.url)
-      await dialog.getByRole('button', { name: 'TEST RELAY' }).click()
+      await dialog.getByRole('button', { name: 'TEST', exact: true }).click()
       await page.locator('.relay-status.is-ok').waitFor()
       const probeText = await page.locator('.relay-status').textContent()
       const tlsProbe = tlsProbeHits.at(-1)
@@ -763,7 +763,7 @@ try {
       const reason = await deckB.locator('.waveform-card p').textContent()
       const relayOffered = await deckB.locator('.waveform-card').getByRole('button', { name: 'RELAY', exact: true }).count()
       const eyebrow = await deckB.locator('.deck-eyebrow').textContent()
-      check('The YouTube deck falls back to the official embed', await deckB.locator('.youtube-stage').isVisible() && eyebrow.includes('YOUTUBE · EMBED FALLBACK'), eyebrow)
+      check('The YouTube deck falls back to the official embed', await deckB.locator('.youtube-stage').isVisible() && eyebrow.includes('YOUTUBE PLAYER'), eyebrow)
       check('The fallback reason names the relay', /relay/i.test(reason) && !/engine could not start/.test(reason), reason)
       check('The fallback offers RELAY', relayOffered === 1)
 
@@ -774,7 +774,7 @@ try {
       check('The demo playhead keeps advancing during the fallback', timeAfterFallback !== timeAtFallback, { timeAtFallback, timeAfterFallback })
 
       await deckB.locator('.waveform-card').getByRole('button', { name: 'RELAY', exact: true }).click()
-      const cardDialog = page.getByRole('dialog', { name: 'Audio relay' })
+      const cardDialog = page.getByRole('dialog', { name: 'YouTube relay' })
       await cardDialog.waitFor()
       const cardAddress = await cardDialog.getByLabel('RELAY ADDRESS').inputValue()
       check('RELAY opens the dialog with the default address or none', cardAddress === '' || /^https:\/\/[\w.-]+\.workers\.dev$/.test(cardAddress), cardAddress)
@@ -845,7 +845,7 @@ try {
         })
         await route.fulfill({ status: 200, headers: protocolHeaders(staticE.url), body: PROBE_BODY })
       })
-      await dialog.getByRole('button', { name: 'TEST RELAY' }).click()
+      await dialog.getByRole('button', { name: 'TEST', exact: true }).click()
       await page.locator('.relay-status.is-ok').waitFor()
       const statusText = await page.locator('.relay-status').textContent()
       const probeHit = probeHits.find((hit) => hit.method === 'GET')

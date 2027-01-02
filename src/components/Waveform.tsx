@@ -143,7 +143,7 @@ export default function Waveform({ deck, peaks, getSnapshot, onSeek, onSeekBy, o
         }}
         onKeyDown={onKeyDown}
       />
-      {!deck.track && <button className="waveform-empty" onClick={onOpenQueue}><Plus size={16} /> ADD AUDIO OR YOUTUBE</button>}
+      {!deck.track && <button className="waveform-empty" onClick={onOpenQueue}><Plus size={16} /> ADD A TRACK</button>}
       {loading && (
         <div className="waveform-progress" aria-hidden="true">
           <span className="waveform-progress-label">{STAGE_LABEL[playback.progress.stage]}</span>

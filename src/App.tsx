@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CircleHelp, Disc3, ListMusic, Pause, Play, Sparkles } from 'lucide-react'
+import { CircleHelp, ListMusic, Pause, Play, Sparkles } from 'lucide-react'
 import Deck from '@/components/Deck'
 import Mixer from '@/components/Mixer'
 import QueuePanel from '@/components/QueuePanel'
@@ -77,7 +77,6 @@ export default function App() {
       <section className={`start-strip${empty ? '' : ' is-collapsed'}`} aria-hidden={!empty} inert={!empty}>
         <div className="start-strip-inner">
           <div className="start-strip-content">
-            <div className="start-strip-copy"><Disc3 size={19} /><p><strong>Two decks. One pulse.</strong><span>Start with original loops, your audio, or YouTube links fetched with full DSP.</span></p></div>
             <button onClick={() => void mixer.loadDemoSet()}><Play size={15} fill="currentColor" /> TRY DEMO SET</button>
           </div>
         </div>

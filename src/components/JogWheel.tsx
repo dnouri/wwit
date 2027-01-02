@@ -50,7 +50,7 @@ export default function JogWheel({ deck, getSnapshot, onSeek, onSeekBy }: Props)
       className={`jog-wheel jog-${deck.id.toLowerCase()} ${!deck.track ? 'is-disabled' : ''}`}
       role="slider"
       tabIndex={deck.track ? 0 : -1}
-      aria-label={`Deck ${deck.id} jog wheel. Drag to scrub.`}
+      aria-label={`Deck ${deck.id} jog wheel`}
       aria-valuemin={0}
       aria-valuemax={Math.round(deck.duration)}
       aria-valuenow={Math.round(deck.position)}
@@ -72,7 +72,6 @@ export default function JogWheel({ deck, getSnapshot, onSeek, onSeekBy }: Props)
         <span className="jog-deck-letter">{deck.id}</span>
         <strong>{formatTime(deck.position)}</strong>
         <span>{formatRemaining(deck)}</span>
-        <small>DRAG TO SCRUB</small>
       </div>
     </div>
   )

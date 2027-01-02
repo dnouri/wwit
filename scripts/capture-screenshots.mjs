@@ -80,7 +80,7 @@ try {
   await shot(fallback, 'fallback')
   await fallback.locator('.queue-nav-button').click()
   await fallback.locator('.relay-strip button').click()
-  await fallback.getByRole('dialog', { name: 'Audio relay' }).waitFor()
+  await fallback.getByRole('dialog', { name: 'YouTube relay' }).waitFor()
   await fallback.waitForTimeout(400)
   await shot(fallback, 'relay-dialog')
   await fallback.context().close()
