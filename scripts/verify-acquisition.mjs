@@ -692,7 +692,7 @@ async function missingRelay(check) {
 async function engineStartFailure(check, entry) {
   const { context, page, errors, requests } = await open(null, { ignore: (value) => value.includes('/snapshot-') })
   const relayRequests = []
-  await context.route(/\/ytdlp-proxy(?:\?|$)/, (route) => {
+  await context.route((url) => url.searchParams.has('url'), (route) => {
     relayRequests.push(route.request().url())
     return route.fulfill({
       status: 200,
