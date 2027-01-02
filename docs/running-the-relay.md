@@ -39,7 +39,7 @@ A website can give every visitor a relay, so nobody has to enter one. Two ways:
 	- On this machine, enter `http://127.0.0.1:8787`.
 	- Through TLS, enter `https://relay.example` or `https://party.example/ytdlp-proxy`.
 	- Enter the **ACCESS KEY** if you set one.
-	- Click **TEST RELAY** (it requests `https://www.youtube.com/robots.txt` through the relay) and then **SAVE**.
+	- Click **TEST** (it requests `https://www.youtube.com/robots.txt` through the relay) and then **SAVE**.
 
 The standalone Node relay accepts the request at any path; `/ytdlp-proxy` is the path used by `npm run dev` and `npm run preview`. The app requires `https://` for a relay on any host other than `localhost` or `127.0.0.1`.
 

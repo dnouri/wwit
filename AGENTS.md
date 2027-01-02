@@ -48,7 +48,7 @@ npm run serve:static -- <website root> [port]  # serve a website folder the way 
 TARGET_URL=https://example.test npm run verify:ui
 ```
 
-`SEED_RELAY=<address>` saves that relay in the page before every check, which a hosted deployment needs because it has no relay of its own. `BROWSER=chromium|brave|firefox` runs a browser check on that engine (`firefox` is Playwright's own Gecko build; `HEADED=1` opens a window). `BROWSER_PATH` and `CHROMIUM_PATH` override the executable. `UI_RESULTS_DIR` changes the report directory. `PREVIEW_PORT` changes the port that `npm test` and the scripts that start their own preview use. `CONNECTOR_DIR` names the folder of the unpacked WWIT Connector for the extension half of the acquisition check (by default the one next to the `tandem` folder); without it that half is recorded as skipped. A script started directly reads `TARGET_URL` and otherwise expects a preview on `http://127.0.0.1:4173`. `YOUTUBE_URL` picks the video for `verify:live`. On a shared machine, set `PREVIEW_PORT`; the preview now checks that the port answers with this app before a check uses it.
+`scripts/ui-review.mjs` photographs ten states at seven widths and measures overlaps, cut text, small targets, overflow, and what the fixed crossfader bar covers; `scripts/ui-review-summary.mjs` groups the findings (see docs/verification.md). `SEED_RELAY=<address>` saves that relay in the page before every check, which a hosted deployment needs because it has no relay of its own. `BROWSER=chromium|brave|firefox` runs a browser check on that engine (`firefox` is Playwright's own Gecko build; `HEADED=1` opens a window). `BROWSER_PATH` and `CHROMIUM_PATH` override the executable. `UI_RESULTS_DIR` changes the report directory. `PREVIEW_PORT` changes the port that `npm test` and the scripts that start their own preview use. `CONNECTOR_DIR` names the folder of the unpacked WWIT Connector for the extension half of the acquisition check (by default the one next to the `tandem` folder); without it that half is recorded as skipped. A script started directly reads `TARGET_URL` and otherwise expects a preview on `http://127.0.0.1:4173`. `YOUTUBE_URL` picks the video for `verify:live`. On a shared machine, set `PREVIEW_PORT`; the preview now checks that the port answers with this app before a check uses it.
 
 CI runs lint, the browser checks, and the production dependency audit on Node 20. Do not make CI weaker to conceal a failure.
 
@@ -56,7 +56,7 @@ CI runs lint, the browser checks, and the production dependency audit on Node 20
 
 The last complete round passed on Node.js 26.13.1 with `npm run lint`, `npm audit --omit=dev`, and the checks below. The numbers and their limits are in [docs/verification.md](docs/verification.md).
 
-- Chromium 156: `npm test` passes 62 UI, 35 relay, 231 acquisition (18 scenarios, the WWIT Connector scenario included), and 14 playback segments; `npm run verify:audio` passes. Brave 159 passed the round before the connector scenario, with 206 acquisition checks, and has not been rerun since.
+- Chromium 156: `npm test` passes 81 UI, 37 relay, 235 acquisition (18 scenarios, the WWIT Connector scenario included), and 28 playback segments; `npm run verify:audio` passes. Brave 159 passed the round before the connector scenario, with 206 acquisition checks, and has not been rerun since.
 - Playwright's Firefox 162: the UI, relay, and acquisition checks pass; the playback check fails its last reading, the audio-thread round trip (median 9 ms, up to 50 ms while a track installs, limit 20 ms). The reading is the same with a window and the real audio server.
 - The system Firefox 153.9.0 through WebDriver BiDi: mount, demo playback, three layouts, and with `LIVE=1` a real 213 s video, ready in 11.7 s.
 - `npm run verify:standalone`: 50 checks in five scenarios pass without Cloudflare.
@@ -81,6 +81,10 @@ Not verified: Safari, iOS, and Android; a deployed Cloudflare Worker; the relay 
 - `server/relay.mjs` is a Web-standard handler. `server/node.mjs` adapts it to Node and to Vite's dev and preview servers. `server/worker.mjs` is the Cloudflare Workers entry.
 - `audio-checks.html` and `src/audio-checks/main.ts` are a second Vite entry that renders the engine offline and measures its output; the normal page never fetches it and the service worker does not keep it. `scripts/audio-checks.mjs` judges the numbers.
 - `scripts/lib.mjs` holds the fixtures, the iframe stub, report writers, the preview lifecycle, `launchBrowser()`, and the audio-thread probe. `scripts/bidi.mjs` is a WebDriver BiDi client with no dependencies for the system Firefox. `scripts/render-brand.mjs` renders the PNG icons and the social card from the SVGs in `public/brand/`, and `scripts/capture-screenshots.mjs` produces the README screenshots.
+
+`src/components/StatusLine.tsx` is the one place a notice appears: `notify(text, kind)` in `usePartyMixer.ts` replaces the previous notice, and it clears six seconds after the last one. The header's centre slot shows it from 1024 pixels; below that it is the top line of the fixed crossfader bar (`.crossfader-control` of the compact mixer), whose height is reserved by `--bar-height` on `.app-shell` and repeated as the page's bottom padding, so nothing sits under the bar at the end of the scroll. A notice is one sentence of plain words, at most 64 characters where the text allows. There is no toast library. The screenshot checks wait for the status line to empty (`waitNoticeClear` in `scripts/lib.mjs`); nothing can be clicked closed.
+
+Below 560 pixels the jog wheel is 132 pixels and the tempo fader is the compact one, so CUE and PLAY are above the bar without scrolling at 360 by 740 and at 375 by 812. The queue, relay and help sheets keep their heading fixed and scroll only their body, with padding under the last line.
 
 Local playback state is deliberately ephemeral. Only sync mode, fixed BPM, transition bars, instant/ramped preference, and the relay settings are stored in `localStorage`.
 
@@ -226,7 +230,7 @@ Saved settings are loaded lazily during state initialization so defaults cannot 
 
 ### Touch-target test false positives
 
-Transient toast exit animations and a previous host watermark caused false undersized-target reports. The check dismisses toasts and measures only the application root and its toaster.
+Transient toast exit animations and a previous host watermark caused false undersized-target reports. The check measures only the application root; notices no longer float, so there is nothing to dismiss.
 
 ### Closed queue created hidden mobile overflow
 

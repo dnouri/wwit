@@ -21,7 +21,7 @@ Once a track is in the engine, every feature works on it the same way: the wavef
 
 ## Reading a track's tempo
 
-When a track with samples loads, a worker reads the first two minutes of its first channel and estimates the tempo and the position of the first beat. It also reports a confidence value, shown as **Beat grid confidence** under the deck.
+When a track with samples loads, a worker reads the first two minutes of its first channel and estimates the tempo and the position of the first beat. It also reports a confidence value, shown as **Beat grid** with its percentage under the deck.
 
 The estimate can be wrong. A track with a weak beat, a changing tempo, or a tempo near 60, 120, or 240 can be measured at half or double its real tempo, and the first beat can be off. That is why **TAP BPM** exists and why the confidence stays visible.
 
@@ -58,7 +58,7 @@ The whole track is loaded into memory before it plays. There is no partial playb
 
 YouTube asks some networks to sign in before it answers, and a relay on a datacenter address is often one of them. WWIT can then send the cookies of a signed-in YouTube session with its requests. There are three ways to get one.
 
-The first is the **WWIT Connector**, a small browser extension. A page cannot read the cookies of youtube.com itself, because they belong to another origin and the ones that matter are HttpOnly. The extension can. Once it is installed, the **BROWSER EXTENSION** line under **RELAY**, in the section **YOUTUBE SESSION**, offers **USE THE EXTENSION**. The page asks the extension, which reads the cookies of youtube.com in the browser and hands them over; only the pages the extension lists may ask, and the extension stores nothing and sends nothing anywhere itself. The page keeps that session in its memory for as long as it is open, never in storage, and asks the extension again before each video it loads, so a cookie YouTube rotated in the browser is never sent stale. When the extension cannot be reached, the page uses the earlier answer and the dialog says so.
+The first is the **WWIT Connector**, a small browser extension. A page cannot read the cookies of youtube.com itself, because they belong to another origin and the ones that matter are HttpOnly. The extension can. Once it is installed, the **CONNECTOR** line under **RELAY**, in the section **YOUTUBE SIGN-IN**, offers **USE THE EXTENSION**. The page asks the extension, which reads the cookies of youtube.com in the browser and hands them over; only the pages the extension lists may ask, and the extension stores nothing and sends nothing anywhere itself. The page keeps that session in its memory for as long as it is open, never in storage, and asks the extension again before each video it loads, so a cookie YouTube rotated in the browser is never sent stale. When the extension cannot be reached, the page uses the earlier answer and the dialog says so.
 
 The second is a `cookies.txt` file: choose it with **LOAD COOKIES.TXT** or drop it on the section. A browser extension such as "Get cookies.txt LOCALLY" exports one from a window that is signed in to YouTube. A file is kept in the browser's storage until **REMOVE**, and it is not refreshed.
 
