@@ -49,9 +49,8 @@ export function readSavedRelayConfig(): RelayConfig | undefined {
 }
 
 // The relay the project runs for everyone, so a hosted copy of WWIT loads YouTube audio before any setup.
-// A visitor who sets another relay under RELAY stops using it. Empty until the worker is deployed;
-// `npm run deploy:relay` publishes it and this constant then names its address.
-export const DEFAULT_RELAY_URL = ''
+// A visitor who sets another relay under RELAY stops using it. `npm run deploy:relay` publishes it.
+export const DEFAULT_RELAY_URL = 'https://wwit-relay.wwit-worker.workers.dev'
 
 function fallbackRelayConfig(): RelayConfig | undefined {
   const result = validateRelayText(import.meta.env.VITE_YTDLP_PROXY_URL ?? '', import.meta.env.VITE_YTDLP_PROXY_KEY ?? '')

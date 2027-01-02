@@ -7,7 +7,7 @@ WWIT is a static site, but YouTube audio acquisition needs a small relay that fo
 A website can give every visitor a relay, so nobody has to enter one. Two ways:
 
 - The website runs its own relay next to the app and points the build at it with `VITE_YTDLP_PROXY_URL`.
-- The project publishes a relay on Cloudflare Workers and names its address in `DEFAULT_RELAY_URL` in `src/audio/relayConfig.ts`. That constant is empty until the worker is deployed. To deploy it, sign in to Cloudflare once and run:
+- The project publishes a relay on Cloudflare Workers and names its address in `DEFAULT_RELAY_URL` in `src/audio/relayConfig.ts`. It is the default when nothing else is set. To publish it after a change, sign in to Cloudflare once and run:
 
 ```sh
 	npx wrangler login
