@@ -276,7 +276,7 @@
 .drag-zone-b.is-active { background: color-mix(in srgb, var(--signal-b) 18%, transparent); }
 .drag-zone-letter { font: 20px 'Bebas Neue', sans-serif; letter-spacing: .12em; }
 .drag-zone-action { max-width: 90%; font-size: 10px; letter-spacing: .06em; overflow-wrap: anywhere; }
-.drag-cancel-band { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; border-bottom: 2px dashed var(--line-strong); background: rgba(5,5,5,.72); color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .14em; }
+.drag-cancel-band { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; border-bottom: 2px dashed var(--line-strong); background: var(--p-ink-0); color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .14em; }
 .drag-chip { position: absolute; transform: translateX(-50%); max-width: 40vw; padding: 6px 10px; border: 1px solid var(--line-strong); background: var(--p-ink-0); color: var(--text-primary); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
 .dialog-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 12px; background: rgba(0,0,0,.78); backdrop-filter: blur(10px); }
 .help-dialog { display: flex; flex-direction: column; width: min(820px, 100%); max-height: calc(100dvh - 24px); overflow: hidden; background: #0a0a0a; border: 1px solid var(--line-strong); box-shadow: 0 30px 100px rgba(0,0,0,.75); }
