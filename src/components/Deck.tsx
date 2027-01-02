@@ -29,13 +29,14 @@ function BpmEditor({ deck, onChange }: { deck: DeckState; onChange: (bpm: number
         value={value}
         inputMode="decimal"
         aria-label={`Deck ${deck.id} BPM`}
-        placeholder="—"
+        placeholder="— BPM"
         disabled={!isPlayable(deck)}
         onChange={(event) => setValue(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
       />
-      <span>BPM</span>
+      {/* The unit goes with the number; a value that is not there yet is one quiet placeholder. */}
+      {value.trim() && <span>BPM</span>}
     </div>
   )
 }
@@ -112,7 +113,8 @@ export default function Deck({ deck, mixer, onOpenRelay, onOpenQueue, mobileActi
           <h2>{displayTitle || `Deck ${deck.id} is empty`}</h2>
           {subtitle && <p>{subtitle}</p>}
         </div>
-        <BpmEditor key={`${track?.id || 'empty'}:${deck.bpm ?? ''}`} deck={deck} onChange={(bpm) => mixer.setManualBpm(deck.id, bpm)} />
+        {/* An empty deck has no tempo to show or edit, so the field is left out rather than shown as a dash. */}
+        {track && <BpmEditor key={`${track.id}:${deck.bpm ?? ''}`} deck={deck} onChange={(bpm) => mixer.setManualBpm(deck.id, bpm)} />}
       </header>
 
       <Waveform
