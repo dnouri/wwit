@@ -96,6 +96,10 @@ Three more things were checked there by hand, with a script that records its rea
 
 Chrome asks for that permission with a prompt the first time a public page calls a relay on your own machine. An automated browser that is not given the permission gets "The relay could not be reached from this browser", which is the message a visitor sees who has not yet allowed it.
 
+## The session through the extension
+
+`node scripts/verify-connector-live.mjs` places a fresh export from a signed-in browser into a test browser as youtube.com cookies, loads the WWIT Connector unpacked, lets the page take the session from it, and loads the seeded video through a relay that admits the page. In the last run the deck became a buffer with the real title in 248 seconds and played, while the same page with the session removed was refused in the same minutes. `npm run verify:session:pair` does the same for the file import: it exports the session again, runs the load with the file and without it, and writes `tmp/session-pair.json`.
+
 ## Not verified
 
 - Safari, iOS, and Android.

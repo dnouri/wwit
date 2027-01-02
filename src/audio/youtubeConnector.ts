@@ -102,9 +102,14 @@ async function ask(timeoutMs: number): Promise<ConnectorAnswer | null> {
 
 const isAnswer = (answer: unknown): answer is ConnectorAnswer => isRecord(answer) && answer.version === CONNECTOR_PROTOCOL_VERSION && typeof answer.ok === 'boolean'
 
-/** Whether the connector is installed in this browser. Any answer, even a refusal, proves that it is. */
+/**
+ * Whether the connector is installed in this browser. Any answer, even a refusal, proves that it is. The
+ * browser keeps the connector asleep between messages and takes a moment to wake it, so a slow first answer is
+ * asked for once more before the connector counts as absent.
+ */
 export async function connectorAvailable(timeoutMs = 1500): Promise<boolean> {
-  return (await ask(timeoutMs)) !== null
+  if ((await ask(timeoutMs)) !== null) return true
+  return (await ask(timeoutMs * 3)) !== null
 }
 
 const isYoutubeDomain = (domain: string) => domain.replace(/^\.+/, '').toLowerCase().endsWith('youtube.com')

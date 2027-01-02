@@ -16,6 +16,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # The connector scenario of the acquisition check loads the extension from the checkout beside this one.
+      - run: git clone --depth 1 https://github.com/dnouri/wwit-connector.git ../wwit-connector
       - run: npm run lint
         # On a runner with few cores, the playhead reading when a track loads while another plays lands near
         # its 120 ms limit (133 to 150 ms measured on two cores), although this machine with sixteen cores reads
