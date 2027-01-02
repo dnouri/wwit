@@ -259,9 +259,10 @@
 .queue-load-buttons button:first-child { color: var(--signal-a); }
 .queue-load-buttons button:nth-child(2) { color: var(--signal-b); }
 .queue-load-buttons .queue-remove { color: var(--text-faint); border-color: transparent; }
-.queue-footer { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)) 12px; border-top: 1px solid var(--line); color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; line-height: 1.6; text-align: center; }
-/* CLEAR wipes the queue, so it sits under the list, away from the close button. */
-.queue-footer .icon-text-button { flex: 0 0 auto; min-height: 44px; }
+.queue-footer { flex: 0 0 auto; padding: 6px 8px 0 12px; border-top: 1px solid var(--line); color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; line-height: 1.6; text-align: center; white-space: nowrap; }
+/* CLEAR wipes the queue, so it has its own row under the note: beside neither the note nor the close button. */
+.queue-actions { flex: 0 0 auto; display: flex; justify-content: flex-end; padding: 0 8px calc(6px + env(safe-area-inset-bottom)) 12px; border-top: 1px solid var(--line); }
+.queue-actions .icon-text-button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); }
 .app-footer { display: none; }
 
 

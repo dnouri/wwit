@@ -77,9 +77,10 @@ export default function QueuePanel({ mixer, mobileOpen, dragging, onDragBegin, o
         ))}
       </div>
       <div className="queue-footer">
-        <span>FILES STAY IN THIS DEVICE · YOUTUBE VIA YOUR RELAY</span>
-        {mixer.queue.length > 0 && <button className="icon-text-button" onClick={mixer.clearQueue}>CLEAR</button>}
+        <span>FILES STAY ON THIS DEVICE · YOUTUBE VIA RELAY</span>
       </div>
+      {/* CLEAR wipes the queue, so it has a row of its own under the note, neither beside that note nor beside the close button. */}
+      {mixer.queue.length > 0 && <div className="queue-actions"><button className="icon-text-button" onClick={mixer.clearQueue}>CLEAR</button></div>}
     </aside>
   )
 }
