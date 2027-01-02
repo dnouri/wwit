@@ -140,7 +140,7 @@ export default function App() {
         <div id="queue"><QueuePanel mixer={mixer} mobileOpen={queueOpen} dragging={drag.state.phase === 'dragging'} onDragBegin={drag.begin} onClose={() => setQueueOpen(false)} onDemo={() => { void mixer.loadDemoSet(); setQueueOpen(false) }} onOpenRelay={openRelay} /></div>
       </main>
 
-      <footer className="app-footer"><span>WWIT / 01</span><span>LOCAL FILES · YOUTUBE VIA YOUR RELAY · NO AUDIO UPLOADS</span><button onClick={() => setHelpOpen(true)}>SOURCE CAPABILITIES</button></footer>
+      <footer className="app-footer"><span>LOCAL FILES · YOUTUBE VIA YOUR RELAY · NO AUDIO UPLOADS</span><button onClick={() => setHelpOpen(true)}>SOURCE CAPABILITIES</button></footer>
       {drag.state.phase === 'dragging' && (
         <TrackDragOverlay
           state={drag.state}
