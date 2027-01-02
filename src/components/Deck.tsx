@@ -5,7 +5,7 @@ import JogWheel from './JogWheel'
 import LoadRing from './LoadRing'
 import YouTubeDeck from './YouTubeDeck'
 import { VerticalFader } from './Controls'
-import { STAGE_LABEL, effectiveBpm, formatRemaining, isBufferDeck, isEmbedDeck, isPlayable, type DeckState } from '@/audio/types'
+import { effectiveBpm, formatRemaining, isBufferDeck, isEmbedDeck, isPlayable, type DeckState } from '@/audio/types'
 import type { usePartyMixer } from '@/hooks/usePartyMixer'
 
 interface Props {
@@ -44,8 +44,8 @@ function BpmEditor({ deck, onChange }: { deck: DeckState; onChange: (bpm: number
 function Eyebrow({ deck }: { deck: DeckState }) {
   const { playback, track } = deck
   // The eyebrow names what the deck plays and, when it matters, how: the YouTube player when the audio could not be fetched.
+  // While a track loads it still names the source; the stage is said once, on the progress line under the waveform.
   const label = !track ? 'EMPTY'
-    : playback.kind === 'loading' ? STAGE_LABEL[playback.progress.stage]
     : playback.kind === 'failed' ? 'LOAD FAILED'
     : isEmbedDeck(deck) ? 'YOUTUBE PLAYER'
     : track.kind === 'youtube' ? 'YOUTUBE' : track.kind === 'demo' ? 'DEMO LOOP' : 'LOCAL FILE'

@@ -27,8 +27,9 @@ export default function LoadRing({ deck, progress }: { deck: DeckState; progress
         <circle className={`load-ring-value${percent === null ? ' is-indeterminate' : ''}`} cx="100" cy="100" r="92" style={{ strokeDasharray: dash }} />
       </svg>
       <div className="load-ring-center">
+        {/* The stage is already written on the progress line under the waveform; the ring shows how far along the load is, or only that it is under way. */}
         {percent === null && <LoaderCircle size={20} className="spin" />}
-        <strong>{percent === null ? STAGE_LABEL[progress.stage] : `${percent}%`}</strong>
+        {percent !== null && <strong>{`${percent}%`}</strong>}
         <KindNote deck={deck} />
       </div>
     </div>
