@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, LoaderCircle, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { isLoopbackHost, probeRelay, readRelayConfig, readSavedRelayConfig, saveRelayConfig, validateRelayText } from '@/audio/relayConfig'
+import { connectorAvailable, requestConnectorCookies } from '@/audio/youtubeConnector'
 import { parseYouTubeSession, readYouTubeSession, sessionSummary } from '@/audio/youtubeSession'
 import type { YouTubeSession } from '@/audio/types'
 import { useDialogFocus } from './useDialogFocus'
@@ -16,17 +17,26 @@ interface Props {
 type Status = { kind: 'idle' | 'testing' | 'ok' | 'error'; text: string }
 type SessionStatus = { kind: 'empty' | 'ok' | 'warn' | 'error'; text: string }
 
-// The status line of a stored session, read again each time the dialog opens. It names the file and counts
-// its cookies; a cookie value never reaches the interface.
+// The status line of the active session, read again each time the dialog opens. It names the file or the
+// extension and counts the cookies; a cookie value never reaches the interface.
 function storedSessionStatus(): SessionStatus {
   const session = readYouTubeSession()
   if (!session) return { kind: 'empty', text: 'No session loaded.' }
   const { signedIn, count } = sessionSummary(session)
+  const from = session.source === 'extension' ? 'the browser extension' : session.name
+  // The connector could not be reached before the last load, so the job used the earlier answer.
+  const stale = session.stale ? '. The extension could not be reached before the last load, so this is the session from the time it was used.' : ''
   return {
     kind: signedIn ? 'ok' : 'warn',
-    text: signedIn ? `Session from ${session.name}, ${count} cookies, signed in` : `Session from ${session.name}, ${count} cookies, not signed in: this file has no YouTube login, so YouTube may still ask you to sign in.`,
+    text: signedIn
+      ? `Session from ${from}, ${count} cookies, signed in${stale}`
+      : `Session from ${from}, ${count} cookies, not signed in: this ${session.source === 'extension' ? 'browser' : 'file'} has no YouTube login, so YouTube may still ask you to sign in.${stale}`,
   }
 }
+
+// The one sentence that tells a visitor without the connector how to get it. Its link is left for the
+// coordinator to fill in once the extension's repository exists.
+const CONNECTOR_INSTALL_STEPS = 'Install the WWIT Connector from https://github.com/dnouri/wwit-connector/releases, then reload this page.' 
 
 function RelayForm({ onClose, onSaved, onSession }: Pick<Props, 'onClose' | 'onSaved' | 'onSession'>) {
   const panel = useRef<HTMLElement>(null)
@@ -38,9 +48,19 @@ function RelayForm({ onClose, onSaved, onSession }: Pick<Props, 'onClose' | 'onS
   const [status, setStatus] = useState<Status>({ kind: 'idle', text: stored ? 'Saved in this browser.' : 'Not saved yet.' })
   const [sessionStatus, setSessionStatus] = useState<SessionStatus>(storedSessionStatus)
   const [dragging, setDragging] = useState(false)
+  // null while the page is still asking whether the connector is installed.
+  const [connector, setConnector] = useState<boolean | null>(null)
+  const [usingExtension, setUsingExtension] = useState(false)
   const probe = useRef<AbortController | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const dragDepth = useRef(0)
+
+  useEffect(() => {
+    let current = true
+    // Any answer from the connector proves it is installed, so the dialog can offer it.
+    void connectorAvailable().then((available) => { if (current) setConnector(available) })
+    return () => { current = false }
+  }, [])
 
   useEffect(() => () => probe.current?.abort(), [])
 
@@ -98,6 +118,18 @@ function RelayForm({ onClose, onSaved, onSession }: Pick<Props, 'onClose' | 'onS
     setSessionStatus(storedSessionStatus())
   }
 
+  // The visitor chooses the extension; the page then asks it for the browser's cookies and adopts the answer.
+  const adoptExtension = async () => {
+    setUsingExtension(true)
+    const result = await requestConnectorCookies()
+    if (!result.ok) setSessionStatus({ kind: 'error', text: result.message })
+    else {
+      onSession(result.session)
+      setSessionStatus(storedSessionStatus())
+    }
+    setUsingExtension(false)
+  }
+
   const removeSession = () => {
     onSession(null)
     setSessionStatus({ kind: 'empty', text: 'Session removed. YouTube is asked anonymously again.' })
@@ -152,7 +184,17 @@ function RelayForm({ onClose, onSaved, onSession }: Pick<Props, 'onClose' | 'onS
             }}
           >
             <h3 id="relay-session-title" className="relay-session-title">YOUTUBE SESSION</h3>
-            <p className="relay-hint relay-session-help">YouTube asks some networks to sign in. Export the cookies of a signed-in YouTube window as cookies.txt and load them here. The cookies travel through your relay, and whoever runs the relay can use your YouTube session. Remove them when you are done.</p>
+            <p className="relay-hint relay-session-help">YouTube asks some networks to sign in. Use the WWIT Connector if it is installed, or export the cookies of a signed-in YouTube window as cookies.txt and load them here. The cookies travel through your relay, and whoever runs the relay can use your YouTube session. Remove them when you are done.</p>
+            <div className="relay-extension" data-installed={connector === null ? 'unknown' : connector}>
+              <span className="relay-extension-label">BROWSER EXTENSION</span>
+              {connector === null && <span className="relay-hint">Checking for the WWIT Connector…</span>}
+              {connector === false && <span className="relay-hint">{CONNECTOR_INSTALL_STEPS}</span>}
+              {connector === true && (
+                <button className="relay-extension-use" onClick={() => void adoptExtension()} disabled={usingExtension}>
+                  {usingExtension ? 'ASKING…' : 'USE THE EXTENSION'}
+                </button>
+              )}
+            </div>
             <div className="relay-session-actions">
               <label className="relay-file">LOAD COOKIES.TXT
                 <input ref={fileInput} type="file" accept=".txt" aria-label="Load cookies.txt" onChange={(event) => { void loadCookies(event.target.files?.[0]); event.target.value = '' }} />

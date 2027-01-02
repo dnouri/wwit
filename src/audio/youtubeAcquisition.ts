@@ -95,12 +95,12 @@ function describe(error: unknown, phase: CallPhase, signedIn: boolean): UserErro
   // YouTube bounces a network it distrusts to a sign-in page on a host the relay does not forward to. While the
   // metadata is read, that refusal is YouTube's; the relay only reports where the request was headed.
   if (phase === 'metadata' && /CORS proxy error 403[^]*Target host is not allowed/i.test(message)) {
-    return { code: 'unavailable', message: 'YouTube wants this network to sign in. Load a YouTube session under RELAY, or try later or from another network.' }
+    return { code: 'unavailable', message: 'YouTube wants this network to sign in. Load a YouTube session under RELAY, or install the WWIT Connector, or try later or from another network.' }
   }
   const relay = relayProblem(message)
   if (relay) return relay
   if (/sign in to confirm/i.test(message)) {
-    return { code: 'unavailable', message: signedIn ? 'YouTube is refusing this network even with the loaded session. Try again later or from another network.' : 'YouTube is refusing anonymous requests from this network. Load a YouTube session under RELAY, or try later or from another network.' }
+    return { code: 'unavailable', message: signedIn ? 'YouTube is refusing this network even with the loaded session. Try again later or from another network.' : 'YouTube is refusing anonymous requests from this network. Load a YouTube session under RELAY, or install the WWIT Connector, or try later or from another network.' }
   }
   const detail = detailOf(error)
   if (phase === 'metadata') {

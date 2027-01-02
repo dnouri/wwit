@@ -3,7 +3,8 @@ import { toast } from 'sonner'
 import { analyzeSamples } from '@/audio/analysis'
 import { MixerAudioEngine } from '@/audio/engine'
 import { readRelayConfig, relayLabel } from '@/audio/relayConfig'
-import { readYouTubeSession, saveYouTubeSession, sessionSummary } from '@/audio/youtubeSession'
+import { requestConnectorCookies } from '@/audio/youtubeConnector'
+import { readYouTubeSession, readSession, saveYouTubeSession, sessionSummary } from '@/audio/youtubeSession'
 import { createTrackLoader, isAbort, type TrackLoader } from '@/audio/trackLoader'
 import { parseYouTubeUrl } from '@/audio/youtube'
 import { createYtDlpRuntimeFactory } from '@/audio/ytDlpRuntime'
@@ -12,7 +13,7 @@ import type { FakeMode } from '@/audio/acquireFake'
 import type { YouTubeDeckHandle } from '@/components/YouTubeDeck'
 import {
   STAGE_LABEL, downloadPercent, effectiveBpm, initialDeck, isBufferDeck, isEmbedDeck, isPlayable, otherDeck, readyForMix, wallSecondsLeft,
-  youTubeTitleIsProvisional, type DeckId, type DeckPlayback, type DeckState, type EngineDeckSnapshot, type LibraryTrack, type LoadProgress, type MixerSettings, type SyncMode, type UserError, type YouTubeSession,
+  youTubeTitleIsProvisional, type DeckId, type DeckPlayback, type DeckState, type EngineDeckSnapshot, type LibraryTrack, type LoadProgress, type MixerSettings, type SyncMode, type UserError, type YouTubeSession, type YouTubeSessionSource,
 } from '@/audio/types'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -33,7 +34,8 @@ function fakeAcquisitionFor(search: string) {
   // YouTube login. The cookie text and the file name are left out, as they are everywhere outside the engine.
   const deps: AcquisitionDeps = {
     runtimeFactory: (_relay, _signal, session) => {
-      window.__wwitFakeSessions = [...(window.__wwitFakeSessions ?? []), session ? { received: true, addedAt: session.addedAt, signedIn: sessionSummary(session).signedIn, count: sessionSummary(session).count } : { received: false }]
+      const info = session ? sessionSummary(session) : null
+      window.__wwitFakeSessions = [...(window.__wwitFakeSessions ?? []), session ? { received: true, addedAt: session.addedAt, source: session.source, signedIn: info?.signedIn, count: info?.count, names: readSession(session.text).names } : { received: false }]
       return import('@/audio/acquireFake').then((fake) => fake.createFakeRuntime(mode))
     },
     probe: async () => ({ ok: true }),
@@ -76,12 +78,12 @@ interface MixerReading {
   autoMix: boolean
   autoStatus: string
   relay: string | null
-  /** Whether a YouTube session is loaded, and whether it holds a YouTube login. Never the cookies themselves. */
-  session: { loaded: boolean; signedIn: boolean; count: number }
+  /** Whether a YouTube session is loaded, where it came from, and whether it holds a YouTube login. Never the cookies themselves. */
+  session: { loaded: boolean; signedIn: boolean; count: number; source: YouTubeSessionSource | null }
 }
 
-/** What a stand-in engine was handed, for the checks of the session import. */
-interface FakeSessionReading { received: boolean; signedIn?: boolean; count?: number; addedAt?: number }
+/** What a stand-in engine was handed, for the checks of the session import: facts and cookie names, never a value. */
+interface FakeSessionReading { received: boolean; signedIn?: boolean; count?: number; addedAt?: number; source?: YouTubeSessionSource; names?: string[] }
 
 declare global {
   interface Window {
@@ -265,9 +267,12 @@ export function usePartyMixer() {
     try {
       await stopped
       if (!isCurrent()) return
+      // An extension session is read again from the browser before each acquisition.
+      const session = track.kind === 'youtube' ? await refreshExtensionSession(controller.signal) : null
+      if (!isCurrent()) return
       const prepared = await loader.prepare(track, {
         relay: track.kind === 'youtube' ? currentRelay() : undefined,
-        session: track.kind === 'youtube' ? sessionRef.current : undefined,
+        session,
         signal: controller.signal,
         onProgress: (progress) => { if (isCurrent()) updateDeck(id, { playback: { kind: 'loading', progress } }) },
         onMetadata: (metadata) => {
@@ -820,6 +825,23 @@ export function usePartyMixer() {
     const next = currentRelay()
     setRelay(next)
     void loader.warm(next, sessionRef.current)
+  }
+
+  /**
+   * Asks the connector for the browser's cookies before a job uses an extension session, so a cookie YouTube
+   * rotated in the browser never reaches YouTube stale. A new answer is a new session with a new `addedAt`,
+   * and so a fresh engine. When the connector cannot be reached, the last answer is kept, marked `stale` for
+   * the dialog to say so. Returns the session the job is to use.
+   */
+  async function refreshExtensionSession(signal?: AbortSignal): Promise<YouTubeSession | null> {
+    const current = sessionRef.current
+    if (!current || current.source !== 'extension') return current
+    const result = await requestConnectorCookies()
+    // The job was cancelled while asking, or the visitor replaced the session meanwhile: leave what is current.
+    if (signal?.aborted || sessionRef.current !== current) return sessionRef.current
+    if (result.ok) changeYouTubeSession(result.session)
+    else if (!current.stale) changeYouTubeSession({ ...current, stale: true })
+    return sessionRef.current
   }
 
   /** Stores a session, or removes it with `null`, and starts the engine that will use it. A running job keeps the one it started with. */

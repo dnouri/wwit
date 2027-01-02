@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { addYouTubeLink, launchBrowser, overflowReport, pulseFixture, screenshot, seedRelay, stubYouTube, watchErrors, writeReport, YOUTUBE_HOSTS } from './lib.mjs'
+import { chromium as playwrightChromium } from 'playwright'
 
 const target = process.env.TARGET_URL || 'http://127.0.0.1:4173'
 const report = { target, pass: false, scenarios: [], screenshots: [] }
@@ -36,6 +42,11 @@ async function open(mode, { width = 1440, height = 1000, ignore } = {}) {
   const context = await browser.newContext({ viewport: { width, height } })
   await stubYouTube(context)
   await seedRelay(context)
+  return openIn(context, mode, { ignore })
+}
+
+// The page of a scenario in a context that already exists, as one does when the browser carries an extension.
+async function openIn(context, mode, { ignore } = {}) {
   const page = await context.newPage()
   const errors = watchErrors(page, { ignore })
   const requests = []
@@ -420,11 +431,11 @@ async function sessionFile(check) {
   check('A loaded session offers REMOVE', await dialog.getByRole('button', { name: 'REMOVE', exact: true }).count() === 1)
   const saved = await stored()
   check('The session is stored with its text, its name, and the time it was added', saved?.text === SIGNED_IN_COOKIES && saved?.name === 'cookies-fixture.txt' && Number.isFinite(saved?.addedAt), { name: saved?.name })
-  check('The test hook reports a signed-in session of two cookies', JSON.stringify(await hookSession()) === JSON.stringify({ loaded: true, signedIn: true, count: 2 }), await hookSession())
+  check('The test hook reports a signed-in session of two cookies from a file', JSON.stringify(await hookSession()) === JSON.stringify({ loaded: true, signedIn: true, count: 2, source: 'file' }), await hookSession())
 
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
-  check('The queue strip marks the session next to the relay', (await strip()).includes('SESSION · ON') && (await strip()).includes('RELAY'), await strip())
+  check('The queue strip marks the file session next to the relay', (await strip()).includes('SESSION · FILE') && (await strip()).includes('RELAY'), await strip())
 
   await addYouTubeLink(page, LINK)
   await loadAddedLink(page, 'b')
@@ -480,6 +491,158 @@ async function sessionFile(check) {
   check('No cookie value appears in the console or on the page', COOKIE_VALUES.every((value) => !printed.includes(value)))
   check('No browser, console, or network errors', errors.length === 0, errors)
   await context.close()
+}
+
+// The WWIT Connector extension. The first half runs in the browser without it; the second in a second
+// Chromium that carries the unpacked extension, the way a person loads it. The cookie is set through the
+// DevTools protocol for .youtube.com, so the extension reads it from the profile's jar as it would the real
+// one. Its value is invented, and must stay out of the console and off the page.
+const EXTENSION_COOKIE_VALUES = ['fixture-login-value', 'fixture-sapisid-value']
+async function setExtensionCookies(context) {
+  const page = await context.newPage()
+  const cdp = await context.newCDPSession(page)
+  const expires = Math.floor(Date.now() / 1000) + 86400
+  for (const cookie of [
+    // The two a signed-in session needs, one of them HttpOnly, as the browser keeps LOGIN_INFO.
+    { name: 'LOGIN_INFO', value: 'fixture-login-value', httpOnly: true, secure: true },
+    { name: '__Secure-3PAPISID', value: 'fixture-sapisid-value', secure: true },
+  ]) {
+    const result = await cdp.send('Network.setCookie', { name: cookie.name, value: cookie.value, domain: '.youtube.com', path: '/', secure: cookie.secure, httpOnly: Boolean(cookie.httpOnly), expires })
+    assert.ok(result.success, `the cookie ${cookie.name} was not set`)
+  }
+  await page.close()
+}
+
+async function sessionExtension(check, entry) {
+  const connector = process.env.CONNECTOR_DIR || fileURLToPath(new URL('../../../wwit-connector/', import.meta.url))
+  const stored = (page) => page.evaluate(() => localStorage.getItem('wwit-youtube-session'))
+  const hookSession = (page) => page.evaluate(() => window.__wwitTest().session)
+  const fakeSessions = (page) => page.evaluate(() => window.__wwitFakeSessions ?? [])
+  const strip = (page) => page.locator('.relay-strip').textContent()
+  const openRelay = async (page) => {
+    await page.locator('.queue-nav-button').click()
+    await page.locator('.relay-strip button').click()
+    const dialog = page.getByRole('dialog', { name: 'Audio relay' })
+    await dialog.waitFor()
+    return dialog
+  }
+  const sessionStatus = (dialog) => dialog.locator('.session-status')
+  const extensionLine = (dialog) => dialog.locator('.relay-extension')
+  const useButton = (dialog) => dialog.getByRole('button', { name: 'USE THE EXTENSION', exact: true })
+  const loadLink = async (page) => {
+    await addYouTubeLink(page, LINK)
+    await loadAddedLink(page, 'b')
+    await page.waitForFunction(() => window.__wwitTest().b.playback === 'buffer', undefined, { timeout: 15000 })
+  }
+
+  // Without the extension, the dialog says so and offers no button.
+  const plain = await open('ok')
+  const dialog = await openRelay(plain.page)
+  await plain.page.waitForFunction(() => document.querySelector('.relay-extension')?.getAttribute('data-installed') !== 'unknown', undefined, { timeout: 15000 })
+  const notInstalled = await extensionLine(dialog).textContent()
+  check('Without the connector the dialog says it is not installed', notInstalled.includes('Install the WWIT Connector from its GitHub page, then reload this page.') && await useButton(dialog).count() === 0, notInstalled)
+  check('The install steps carry no link until the repository exists', await extensionLine(dialog).locator('a').count() === 0)
+  check('The dialog without the extension has no errors', plain.errors.length === 0, plain.errors)
+  await plain.context.close()
+
+  if (!existsSync(path.join(connector, 'manifest.json'))) {
+    entry.skipped = `The WWIT Connector was not found at ${connector}; set CONNECTOR_DIR to check the extension session.`
+    return
+  }
+  const profile = await mkdtemp(path.join(tmpdir(), 'wwit-acquisition-extension-'))
+  const extensionBrowser = await playwrightChromium.launchPersistentContext(profile, {
+    channel: 'chromium',
+    headless: true,
+    args: [`--disable-extensions-except=${connector}`, `--load-extension=${connector}`],
+  })
+  try {
+    await setExtensionCookies(extensionBrowser)
+    await stubYouTube(extensionBrowser)
+    await seedRelay(extensionBrowser)
+    const { page, errors } = await openIn(extensionBrowser, 'ok')
+    const consoleLines = []
+    page.on('console', (message) => consoleLines.push(message.text()))
+    check('No session is active on a page that has not used the extension', (await hookSession(page)).loaded === false && (await stored(page)) === null)
+
+    const dialog = await openRelay(page)
+    await dialog.locator('.relay-extension[data-installed="true"]').waitFor({ timeout: 15000 })
+    check('With the connector loaded the dialog offers it', await useButton(dialog).count() === 1)
+    const useTarget = await useButton(dialog).evaluate((element) => { const { width, height } = element.getBoundingClientRect().toJSON(); return { width: Math.round(width), height: Math.round(height) } })
+    check('USE THE EXTENSION is a touch target', useTarget.width >= 44 && useTarget.height >= 44, useTarget)
+
+    await useButton(dialog).click()
+    await dialog.locator('.session-status.is-ok').waitFor()
+    const used = await sessionStatus(dialog).textContent()
+    check('The extension session is accepted and says so', used === 'Session from the browser extension, 2 cookies, signed in', used)
+    check('The queue strip names the extension', (await strip(page)).includes('SESSION · EXTENSION'), await strip(page))
+    check('The test hook reports the extension as the source', (await hookSession(page)).source === 'extension', await hookSession(page))
+    check('An extension session is kept in memory only', (await stored(page)) === null, await stored(page))
+    check('A loaded extension session offers REMOVE', await dialog.getByRole('button', { name: 'REMOVE', exact: true }).count() === 1)
+
+    // A job asks the extension again, and the refreshed session is a new one, so the engine starts afresh with it.
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'detached' })
+    await loadLink(page)
+    const received = (await fakeSessions(page)).filter((entry) => entry.received)
+    check('The engine received a session whose text holds the browser\'s cookie', received.length >= 2 && received.at(-1).source === 'extension' && received.at(-1).names.includes('LOGIN_INFO') && received.at(-1).names.includes('__Secure-3PAPISID') && received.at(-1).signedIn && received.at(-1).count === 2, received.at(-1))
+    check('The session was read again before the load, and so starts a fresh engine', received.at(-1).addedAt !== received[0].addedAt, received.map((entry) => entry.addedAt))
+    check('The extension session is still not stored after a load', (await stored(page)) === null)
+
+    // The extension goes away: the next load keeps the earlier answer, and the dialog says so. A page can
+    // replace its own `chrome.runtime.sendMessage`, which is what an uninstalled or disabled extension looks
+    // like from here: nobody answers.
+    await page.evaluate(() => {
+      const runtime = chrome.runtime
+      window.__wwitRestoreSend = () => { runtime.sendMessage = window.__wwitSend }
+      window.__wwitSend = runtime.sendMessage
+      runtime.sendMessage = () => Promise.reject(new Error('The connector was removed.'))
+    })
+    await loadLink(page)
+    const kept = (await fakeSessions(page)).at(-1)
+    check('When the connector cannot be reached, the earlier answer is used', kept.received && kept.addedAt === received.at(-1).addedAt, kept)
+    const staleDialog = await openRelay(page)
+    await staleDialog.locator('.session-status.is-ok').waitFor()
+    const staleText = await sessionStatus(staleDialog).textContent()
+    check('The dialog says the extension could not be reached', staleText.startsWith('Session from the browser extension, 2 cookies, signed in. The extension could not be reached before the last load'), staleText)
+    check('The queue strip keeps the extension session while the connector is away', (await strip(page)).includes('SESSION · EXTENSION'), await strip(page))
+    await page.keyboard.press('Escape')
+    await staleDialog.waitFor({ state: 'detached' })
+    await page.evaluate(() => window.__wwitRestoreSend())
+    await loadLink(page)
+    const back = (await fakeSessions(page)).at(-1)
+    check('A reachable connector is asked again and the session is a new one', back.received && back.addedAt !== kept.addedAt, back)
+    const freshDialog = await openRelay(page)
+    await freshDialog.locator('.session-status.is-ok').waitFor()
+    check('The note is gone once the connector answered again', !(await sessionStatus(freshDialog).textContent()).includes('could not be reached'))
+    await page.keyboard.press('Escape')
+    await freshDialog.waitFor({ state: 'detached' })
+
+    await page.reload()
+    await page.getByRole('button', { name: 'TRY DEMO SET', exact: true }).waitFor()
+    check('An extension session does not survive a reload', (await hookSession(page)).loaded === false && !(await strip(page)).includes('SESSION'), await strip(page))
+    const reopened = await openRelay(page)
+    await reopened.locator('.relay-extension[data-installed="true"]').waitFor({ timeout: 15000 })
+    check('The dialog after a reload offers the extension and no REMOVE', await useButton(reopened).count() === 1 && await reopened.getByRole('button', { name: 'REMOVE', exact: true }).count() === 0)
+
+    await useButton(reopened).click()
+    await reopened.locator('.session-status.is-ok').waitFor()
+    // REMOVE starts an engine without a session at once; the load then reuses it or starts another.
+    const enginesBeforeRemoval = (await fakeSessions(page)).length
+    await reopened.getByRole('button', { name: 'REMOVE', exact: true }).click()
+    check('REMOVE clears an extension session', (await hookSession(page)).loaded === false && await reopened.getByRole('button', { name: 'REMOVE', exact: true }).count() === 0 && !(await strip(page)).includes('SESSION') && (await stored(page)) === null)
+    await page.keyboard.press('Escape')
+    await reopened.waitFor({ state: 'detached' })
+    await loadLink(page)
+    const afterRemoval = await fakeSessions(page)
+    check('Every engine started after REMOVE receives no session', afterRemoval.length > enginesBeforeRemoval && afterRemoval.slice(enginesBeforeRemoval).every((entry) => entry.received === false), afterRemoval.slice(enginesBeforeRemoval))
+
+    const printed = `${consoleLines.join('\n')}${await page.locator('body').textContent()}`
+    check('No cookie value appears in the console or on the page', [...COOKIE_VALUES, ...EXTENSION_COOKIE_VALUES].every((value) => !printed.includes(value)))
+    check('No browser, console, or network errors', errors.length === 0, errors)
+  } finally {
+    await extensionBrowser.close()
+    await rm(profile, { recursive: true, force: true })
+  }
 }
 
 async function missingRelay(check) {
@@ -618,6 +781,7 @@ try {
   for (const fallback of FALLBACKS) await run(`fallback: ${fallback.mode}`, (check, entry) => fallsBack(check, entry, fallback))
   await run('relay settings', relaySettings)
   await run('a YouTube session file', sessionFile)
+  await run('the WWIT Connector extension', (check, entry) => sessionExtension(check, entry))
   await run('no relay configured', missingRelay)
   await run('engine start fails as an engine fault', engineStartFailure)
   await run('responsive layouts', responsive)

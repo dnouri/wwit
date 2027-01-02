@@ -21,12 +21,18 @@ export interface DemoTrack extends TrackBase { kind: 'demo'; demoId: DemoId }
 export interface YouTubeTrack extends TrackBase { kind: 'youtube'; videoId: string; label?: string }
 export type LibraryTrack = LocalTrack | DemoTrack | YouTubeTrack
 
+/** Where a session came from: a cookies.txt file the visitor chose, or the WWIT Connector extension. */
+export type YouTubeSessionSource = 'file' | 'extension'
+
 /**
  * A signed-in YouTube session as a Netscape `cookies.txt` file. `text` is the file's contents, `name` the file's
- * name, and `addedAt` the moment it was loaded. `addedAt` is part of the engine's identity, so a session that
- * is loaded, replaced, or removed is never applied to an engine that started without it. Never log `text`.
+ * name, and `addedAt` the moment it was loaded or last refreshed. `addedAt` is part of the engine's identity, so a
+ * session that is loaded, replaced, or removed is never applied to an engine that started without it. A `file`
+ * session is kept in storage; an `extension` session is kept in memory only and refreshed from the extension
+ * before each acquisition, with a new `addedAt`. `stale` marks an extension session whose refresh found the
+ * extension unreachable, so the earlier answer is used. Never log `text`.
  */
-export interface YouTubeSession { text: string; name: string; addedAt: number }
+export interface YouTubeSession { text: string; name: string; addedAt: number; source: YouTubeSessionSource; stale?: boolean }
 
 export type LoadStage = 'checking' | 'starting' | 'extracting' | 'downloading' | 'decoding' | 'preparing'
 export type LoadProgress =

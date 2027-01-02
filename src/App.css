@@ -322,6 +322,12 @@
 .relay-session.is-dragging { border-color: var(--signal-b); background: rgba(0, 229, 255, .05); }
 .relay-session-title { margin: 0; color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .09em; }
 .relay-session .relay-hint { margin-top: 8px; }
+/* The connector line sits above the file control: one label, one sentence or one button. */
+.relay-extension { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; }
+.relay-extension-label { flex: 0 0 auto; color: var(--text-primary); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .08em; }
+.relay-extension > .relay-hint { flex: 1 1 200px; margin: 0; }
+.relay-extension-use { min-height: 46px; padding: 0 14px; border: 1px solid var(--signal-b); background: transparent; color: var(--signal-b); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .08em; cursor: pointer; }
+.relay-extension-use:disabled { cursor: wait; opacity: .6; }
 .relay-session-actions { display: flex; gap: 8px; margin-top: 12px; }
 /* The file input covers its label, so the label is the control that is seen, focused, and measured. */
 .relay-file { position: relative; flex: 1; display: grid; place-items: center; min-height: 46px; border: 1px dashed var(--line-strong); color: var(--text-primary); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .08em; cursor: pointer; }

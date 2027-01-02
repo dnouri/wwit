@@ -1,7 +1,7 @@
-import type { YouTubeSession } from './types'
+import type { YouTubeSession, YouTubeSessionSource } from './types'
 
 /** Reads a cookies.txt text without keeping any cookie value. */
-export interface SessionReading { count: number; signedIn: boolean; hasYouTube: boolean; hasHeader: boolean }
+export interface SessionReading { count: number; signedIn: boolean; hasYouTube: boolean; hasHeader: boolean; /** The names of the cookies for youtube.com. Names are not secrets; values never leave this module. */ names: string[] }
 export type SessionParseResult = { ok: true; session: YouTubeSession; count: number; signedIn: boolean } | { ok: false; message: string }
 
 const STORAGE_KEY = 'wwit-youtube-session'
@@ -55,23 +55,25 @@ export function readSession(text: string): SessionReading {
     hasHeader,
     hasYouTube: names.size > 0,
     signedIn: names.has(LOGIN_COOKIE) && SAPISID_COOKIES.some((name) => names.has(name)),
+    names: [...names].sort(),
   }
 }
 
-/** Accepts a Netscape cookies.txt for youtube.com. A file without a signed-in YouTube login is accepted with `signedIn: false`. */
-export function parseYouTubeSession(text: string, name: string): SessionParseResult {
+/** Accepts a Netscape cookies.txt for youtube.com. A file without a signed-in YouTube login is accepted with `signedIn: false`. `source` names where the text came from. */
+export function parseYouTubeSession(text: string, name: string, source: YouTubeSessionSource = 'file'): SessionParseResult {
   if (typeof text !== 'string' || text.length > MAX_TEXT_LENGTH) return { ok: false, message: 'This cookies.txt file is too large. Export the cookies of youtube.com only.' }
   const reading = readSession(text)
   if (!reading.hasHeader) return { ok: false, message: 'This is not a cookies.txt file: it does not start with the Netscape cookie header.' }
   if (!reading.hasYouTube) return { ok: false, message: 'This cookies.txt file has no cookies for youtube.com. Export it from a window that is signed in to YouTube.' }
-  return { ok: true, session: { text, name: sessionName(name), addedAt: Date.now() }, count: reading.count, signedIn: reading.signedIn }
+  return { ok: true, session: { text, name: sessionName(name), addedAt: Date.now(), source }, count: reading.count, signedIn: reading.signedIn }
 }
 
 export function readYouTubeSession(): YouTubeSession | null {
   if (memorySession !== undefined) return memorySession
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') as { text?: unknown; name?: unknown; addedAt?: unknown } | null
-    if (typeof parsed?.text === 'string' && typeof parsed.name === 'string' && typeof parsed.addedAt === 'number') return { text: parsed.text, name: parsed.name, addedAt: parsed.addedAt }
+    // Only a file is ever stored, so a stored session reads as one whatever it records.
+    if (typeof parsed?.text === 'string' && typeof parsed.name === 'string' && typeof parsed.addedAt === 'number') return { text: parsed.text, name: parsed.name, addedAt: parsed.addedAt, source: 'file' }
   } catch {
     // A stored session that cannot be read is treated as none.
   }
@@ -79,17 +81,23 @@ export function readYouTubeSession(): YouTubeSession | null {
 }
 
 /** A reading for the interface and the checks: whether a session is loaded, and whether it holds a YouTube login. */
-export function sessionSummary(session: YouTubeSession | null): { loaded: boolean; signedIn: boolean; count: number } {
-  if (!session) return { loaded: false, signedIn: false, count: 0 }
+export function sessionSummary(session: YouTubeSession | null): { loaded: boolean; signedIn: boolean; count: number; source: YouTubeSessionSource | null } {
+  if (!session) return { loaded: false, signedIn: false, count: 0, source: null }
   const reading = readSession(session.text)
-  return { loaded: true, signedIn: reading.signedIn, count: reading.count }
+  return { loaded: true, signedIn: reading.signedIn, count: reading.count, source: session.source }
 }
 
-/** Returns false when the session could only be kept in memory. */
+/**
+ * Keeps the session for this page, and a file in storage as well. Returns false when a file could only be kept
+ * in memory. A session from the extension is never written to storage: the browser's jar is its source, and the
+ * page asks for it again before each acquisition. One session is active at a time, so adopting one from the
+ * extension removes a stored file, and `null` removes both.
+ */
 export function saveYouTubeSession(session: YouTubeSession | null): boolean {
   memorySession = session
   try {
-    if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+    if (session?.source === 'extension') localStorage.removeItem(STORAGE_KEY)
+    else if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
     else localStorage.removeItem(STORAGE_KEY)
     return true
   } catch {

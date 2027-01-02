@@ -41,7 +41,7 @@ try {
   await dialog.waitFor({ state: 'detached' })
   const session = await page.evaluate(() => window.__wwitTest().session)
   run.sessionReading = session
-  run.strip = (await page.locator('.relay-strip').textContent()).includes('SESSION · ON')
+  run.strip = (await page.locator('.relay-strip').textContent()).includes('SESSION · FILE')
   if (withSession) await page.waitForFunction(() => window.__wwitTest().session.loaded)
 
   // Saving the relay closed the queue drawer, so it is opened again before the load.

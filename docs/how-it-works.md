@@ -56,9 +56,15 @@ The whole track is loaded into memory before it plays. There is no partial playb
 
 ### Signing in
 
-YouTube asks some networks to sign in before it answers, and a relay on a datacenter address is often one of them. WWIT can then send the cookies of a signed-in YouTube session with its requests. Under **RELAY**, in the section **YOUTUBE SESSION**, load a `cookies.txt` file: choose it with **LOAD COOKIES.TXT** or drop it on the section. A browser extension such as "Get cookies.txt LOCALLY" exports one from a window that is signed in to YouTube.
+YouTube asks some networks to sign in before it answers, and a relay on a datacenter address is often one of them. WWIT can then send the cookies of a signed-in YouTube session with its requests. There are three ways to get one.
 
-The file needs the Netscape header line and at least one cookie for `youtube.com`. WWIT does not read the cookies itself; it checks only whether the file holds a YouTube login (`LOGIN_INFO` and a `SAPISID` cookie). A file without one is accepted with a warning, because YouTube may still ask that network to sign in. The queue shows **SESSION · ON** while a session is loaded, and **REMOVE** discards it.
+The first is the **WWIT Connector**, a small browser extension. A page cannot read the cookies of youtube.com itself, because they belong to another origin and the ones that matter are HttpOnly. The extension can. Once it is installed, the **BROWSER EXTENSION** line under **RELAY**, in the section **YOUTUBE SESSION**, offers **USE THE EXTENSION**. The page asks the extension, which reads the cookies of youtube.com in the browser and hands them over; only the pages the extension lists may ask, and the extension stores nothing and sends nothing anywhere itself. The page keeps that session in its memory for as long as it is open, never in storage, and asks the extension again before each video it loads, so a cookie YouTube rotated in the browser is never sent stale. When the extension cannot be reached, the page uses the earlier answer and the dialog says so.
+
+The second is a `cookies.txt` file: choose it with **LOAD COOKIES.TXT** or drop it on the section. A browser extension such as "Get cookies.txt LOCALLY" exports one from a window that is signed in to YouTube. A file is kept in the browser's storage until **REMOVE**, and it is not refreshed.
+
+The third is a relay on your home connection, which YouTube rarely asks to sign in. An install on your own computer, from `npm run dev` or `npm run preview`, uses the relay the dev server mounts on that machine; the hosted site uses the project's relay, which runs on a server YouTube may ask to sign in.
+
+The file needs the Netscape header line and at least one cookie for `youtube.com`. WWIT does not read the cookies itself; it checks only whether the file holds a YouTube login (`LOGIN_INFO` and a `SAPISID` cookie). A file without one is accepted with a warning, because YouTube may still ask that network to sign in. The queue shows **SESSION · EXTENSION** or **SESSION · FILE** while a session is loaded, and **REMOVE** discards it.
 
 The engine starts afresh with the session, and a track that was already loading keeps the engine it started with. YouTube rotates the cookies of an account that is used from a new address, so a file can stop working; export it again from a signed-in window.
 

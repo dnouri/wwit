@@ -57,7 +57,9 @@ When WWIT has no relay, or YouTube will not hand over the audio, the deck shows 
 
 Click **RELAY** to enter the address of your relay and, if it has one, its access key. Click **TEST RELAY** to check it before you save it.
 
-If YouTube asks your network to sign in, load the cookies of a signed-in YouTube window as a `cookies.txt` file under **YOUTUBE SESSION** in the same dialog. The cookies travel through your relay, and whoever runs the relay can use your YouTube session, so remove them when you are done.
+There are three ways to get past that. The first is the **WWIT Connector**, a small browser extension that hands the YouTube cookies already in your browser to the page: under **YOUTUBE SESSION** in the same dialog, click **USE THE EXTENSION**, and the page reads the browser's cookies again before each video it loads. The second is a `cookies.txt` file: export the cookies of a signed-in YouTube window and load them under **YOUTUBE SESSION** with **LOAD COOKIES.TXT**. The third is a relay on your home connection, which YouTube rarely asks to sign in. Whichever you choose, the cookies travel through your relay, and whoever runs the relay can use your YouTube session, so remove them when you are done. [Signing in](docs/how-it-works.md#signing-in) explains all three. Its code and its releases are at https://github.com/dnouri/wwit-connector.
+
+An install on your own computer, from `npm run dev` or `npm run preview`, uses the relay that the dev server mounts on the same machine. The hosted site at `danielnouri.org` uses the project's relay, which runs on a server YouTube may ask to sign in.
 
 <img src="docs/screenshots/relay-dialog.png" alt="The relay settings dialog" width="100%">
 
