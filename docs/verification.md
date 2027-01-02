@@ -12,7 +12,7 @@ The last round ran on Node 26.13.1, on one machine, once per browser: Chromium 1
 | --- | --- | --- |
 | `scripts/verify-ui.mjs` | The site mounts with no exception, error, or failed request. The demo loops play and sync. The layouts fit at 375, 430, 768, 1024, and 1440 pixels with 44-pixel touch targets. Focus stays inside the queue and the dialogs and returns on Escape. A page that loads only demos fetches none of the YouTube engine files, and the service worker does not keep them for offline use. | 62 checks |
 | `scripts/verify-relay.mjs` | The relay streams a 300 KB body unchanged, forwards only to its host list, checks the access key and the page origin, handles redirects and compressed answers, and answers for the preview. The Cloudflare Worker entry is run with a stubbed network. | 35 checks |
-| `scripts/verify-acquisition.mjs` | Every way a YouTube load can end, with a stand-in engine so no network is needed: a loaded deck with the real waveform and the measured tempo, a load replaced before it finishes, a silent player, a refused relay, an engine that cannot start, and the relay dialog. The layouts are repeated for the loaded and the fallback deck. | 183 checks in 16 scenarios |
+| `scripts/verify-acquisition.mjs` | Every way a YouTube load can end, with a stand-in engine so no network is needed: a loaded deck with the real waveform and the measured tempo, a load replaced before it finishes, a silent player, a refused relay, an engine that cannot start, the relay dialog, and the YouTube session: a signed-in cookies.txt, one without a login, a refused file, a dropped file, a reload, and REMOVE, with the stand-in engine recording what it received. The layouts are repeated for the loaded and the fallback deck. | 206 checks in 17 scenarios |
 | `scripts/verify-playback.mjs` | Playback stays continuous while the other deck loads, during a transition, through loops and tempo changes, and when loads are cancelled or replaced. Every frame records both playheads, the meters, the frame time, and long tasks. A probe in the audio thread measures how long a round trip takes there, and proves it can see a stall by causing one. | 14 timed segments |
 
 ## Other checks
@@ -23,8 +23,15 @@ The last round ran on Node 26.13.1, on one machine, once per browser: Chromium 1
 | `npm run verify:firefox` | The system Firefox through its own WebDriver protocol: the site mounts, the demo loop plays, the layouts fit at 375, 768, and 1440 pixels. With `LIVE=1` it also loads a real YouTube video through the engine. |
 | `npm run verify:standalone` | The relay as its own Node program, with no Cloudflare Worker: plain HTTP on your own machine, an access key, TLS in front of it, no relay at all, and a relay set at build time. |
 | `npm run verify:live` | A real YouTube video through the real engine. It needs the network and is not part of `npm test`. |
+| `npm run verify:session` | The seeded video with a signed-in cookies.txt through the real engine and a relay you name with `RELAY_URL`; `SESSION=none` runs the same load without one. Each run appends its verdict to `tmp/session-check.json`. It needs the network and a cookie file exported from a signed-in YouTube window, and is not part of `npm test`. |
 
 `BROWSER=brave` or `BROWSER=firefox` runs the four checks of `npm test` on that engine instead of Chromium.
+
+## The YouTube session
+
+YouTube asks some networks to sign in before it answers yt-dlp, and a relay on a datacenter address is one of them. A cookies.txt file exported from a signed-in YouTube window gets past that request in many cases. The offline check proves the whole path up to the engine: the dialog accepts a signed-in file, warns about one without a YouTube login, refuses one without the Netscape header, takes a dropped file, keeps the session across a reload, and REMOVE discards it. The stand-in engine records whether it received the session and whether the file held a login, and the test hook reports the same three facts (`loaded`, `signedIn`, `count`). No cookie value appears in the console or on the page.
+
+The live check is `npm run verify:session`, which loads the seeded video through the real engine. What it shows depends on two things outside this repository. YouTube rotates the cookies of an account that is used from a new address, so yt-dlp may report that the account cookies are no longer valid and treat the session as anonymous; a fresh export from the signed-in window is then needed. And the relay's address decides whether YouTube asks at all: on the checking machine the session loaded the track through a relay on that machine's own address, while the project's relay on Cloudflare Workers was refused during the check, with and without the session, an hour after the file was exported. Run the check with `SESSION=none` as the control, and read the two verdicts next to each other.
 
 ## Playback continuity
 

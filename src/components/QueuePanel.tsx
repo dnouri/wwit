@@ -40,6 +40,7 @@ export default function QueuePanel({ mixer, mobileOpen, onClose, onDemo, onOpenR
         <div className="relay-strip">
           <RadioTower size={15} />
           <span>RELAY · {mixer.relay ? relayLabel(mixer.relay) : 'NOT SET'}</span>
+          {mixer.session && <span className="relay-session-flag" title="A YouTube session is loaded. Manage it under RELAY.">SESSION · ON</span>}
           <button onClick={onOpenRelay} aria-label="Relay settings">{mixer.relay ? 'RELAY' : 'SET UP'}</button>
         </div>
       </div>

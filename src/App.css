@@ -235,6 +235,7 @@
 .relay-strip { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 10px; padding-left: 2px; color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .05em; }
 .relay-strip > svg { flex: 0 0 auto; color: var(--signal-b); }
 .relay-strip > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.relay-strip > .relay-session-flag { flex: 0 0 auto; padding: 3px 6px; border: 1px solid var(--signal-a); color: var(--signal-a); font-size: 9px; letter-spacing: .1em; line-height: 1.4; }
 .relay-strip button { min-height: 44px; padding: 0 10px; border: 1px solid var(--line-strong); color: var(--signal-b); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .08em; }
 .queue-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .queue-empty { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 28px; color: var(--text-secondary); }
@@ -315,6 +316,22 @@
 .relay-actions button { min-height: 46px; padding: 0 16px; border: 1px solid var(--line-strong); color: var(--text-primary); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .08em; }
 .relay-actions .relay-clear { margin-right: auto; padding-left: 0; border-color: transparent; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 4px; }
 .relay-actions .relay-save { background: var(--signal-b); border-color: var(--signal-b); color: var(--p-ink-0); }
+
+/* YouTube session */
+.relay-session { margin-top: 18px; padding: 14px 12px 2px; border: 1px solid var(--line); border-radius: var(--radius); transition: border-color 120ms ease-out, background-color 120ms ease-out; }
+.relay-session.is-dragging { border-color: var(--signal-b); background: rgba(0, 229, 255, .05); }
+.relay-session-title { margin: 0; color: var(--text-secondary); font: 10px 'IBM Plex Mono', monospace; letter-spacing: .09em; }
+.relay-session .relay-hint { margin-top: 8px; }
+.relay-session-actions { display: flex; gap: 8px; margin-top: 12px; }
+/* The file input covers its label, so the label is the control that is seen, focused, and measured. */
+.relay-file { position: relative; flex: 1; display: grid; place-items: center; min-height: 46px; border: 1px dashed var(--line-strong); color: var(--text-primary); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .08em; cursor: pointer; }
+.relay-file input { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 0; opacity: 0; cursor: pointer; }
+.relay-file:focus-within { outline: 2px solid var(--signal-b); outline-offset: 2px; }
+.relay-session-remove { min-height: 46px; padding: 0 14px; border: 1px solid var(--line-strong); color: var(--text-primary); font: 600 10px 'IBM Plex Mono', monospace; letter-spacing: .08em; text-decoration: underline; text-underline-offset: 4px; }
+.session-status { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: 10px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
+.session-status.is-ok { color: var(--signal-a); }
+.session-status.is-warn, .session-status.is-error { color: var(--p-warning); }
+.session-status.is-warn > svg, .session-status.is-error > svg { flex: 0 0 auto; }
 @media (max-width: 559px) {
   .brand-lockup { height: 28px; }
   .dialog-backdrop.is-relay { place-items: end stretch; padding: 0; }

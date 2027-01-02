@@ -21,6 +21,13 @@ export interface DemoTrack extends TrackBase { kind: 'demo'; demoId: DemoId }
 export interface YouTubeTrack extends TrackBase { kind: 'youtube'; videoId: string; label?: string }
 export type LibraryTrack = LocalTrack | DemoTrack | YouTubeTrack
 
+/**
+ * A signed-in YouTube session as a Netscape `cookies.txt` file. `text` is the file's contents, `name` the file's
+ * name, and `addedAt` the moment it was loaded. `addedAt` is part of the engine's identity, so a session that
+ * is loaded, replaced, or removed is never applied to an engine that started without it. Never log `text`.
+ */
+export interface YouTubeSession { text: string; name: string; addedAt: number }
+
 export type LoadStage = 'checking' | 'starting' | 'extracting' | 'downloading' | 'decoding' | 'preparing'
 export type LoadProgress =
   | { stage: Exclude<LoadStage, 'downloading'> }

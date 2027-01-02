@@ -131,7 +131,7 @@ export default function App() {
 
       <footer className="app-footer"><span>WWIT / 01</span><span>LOCAL FILES · YOUTUBE VIA YOUR RELAY · NO AUDIO UPLOADS</span><button onClick={() => setHelpOpen(true)}>SOURCE CAPABILITIES</button></footer>
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <RelayDialog open={relayOpen} onClose={() => setRelayOpen(false)} onSaved={mixer.relayChanged} />
+      <RelayDialog open={relayOpen} onClose={() => setRelayOpen(false)} onSaved={mixer.relayChanged} onSession={mixer.changeYouTubeSession} />
       <Toaster
         theme="dark"
         position="bottom-center"

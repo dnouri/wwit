@@ -7,6 +7,13 @@ const WIDTHS = [375, 430, 768, 1024, 1440]
 const LINK = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 // Everything the real engine would fetch. None of it may load while the fake engine is active.
 const ENGINE_ASSET = /acquireFake-|assets\/browser-|assets\/worker-|snapshot-|\/pyodide\//
+// Netscape cookies.txt text for the session import. The cookie values are invented, and must stay out of the
+// console, the status lines, and everything else that is not the browser's own storage.
+const cookieLine = (name, value) => ['.youtube.com', 'TRUE', '/', 'TRUE', '2147483647', name, value].join('\t')
+const cookiesText = (...names) => ['# Netscape HTTP Cookie File', '', ...names.map(([name, value]) => cookieLine(name, value)), ''].join('\n')
+const SIGNED_IN_COOKIES = cookiesText(['LOGIN_INFO', 'fixture-login-value'], ['__Secure-3PAPISID', 'fixture-sapisid-value'])
+const ANONYMOUS_COOKIES = cookiesText(['PREF', 'fixture-pref-value'], ['__Secure-3PAPISID', 'fixture-sapisid-value'])
+const COOKIE_VALUES = ['fixture-login-value', 'fixture-sapisid-value', 'fixture-pref-value', 'fixture-stray-value']
 
 const browser = await launchBrowser()
 
@@ -379,6 +386,102 @@ async function relaySettings(check, entry) {
   check('No browser, console, or network errors', errors.length === 0, errors)
 }
 
+async function sessionFile(check) {
+  const { context, page, errors } = await open('ok')
+  const consoleLines = []
+  page.on('console', (message) => consoleLines.push(message.text()))
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('wwit-youtube-session') || 'null'))
+  const hookSession = () => page.evaluate(() => window.__wwitTest().session)
+  const fakeSessions = () => page.evaluate(() => window.__wwitFakeSessions ?? [])
+  const strip = () => page.locator('.relay-strip').textContent()
+  const openRelay = async () => {
+    await page.locator('.queue-nav-button').click()
+    await page.locator('.relay-strip button').click()
+    const dialog = page.getByRole('dialog', { name: 'Audio relay' })
+    await dialog.waitFor()
+    return dialog
+  }
+  const choose = (dialog, name, text) => dialog.getByLabel('Load cookies.txt').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) })
+  const sessionStatus = (dialog) => dialog.locator('.session-status')
+
+  check('The queue strip shows no session before one is loaded', !(await strip()).includes('SESSION') && (await hookSession()).loaded === false, await strip())
+
+  const dialog = await openRelay()
+  await dialog.getByRole('heading', { name: 'YOUTUBE SESSION' }).waitFor()
+  check('The session section explains the sign-in and the risk', (await dialog.locator('.relay-session-help').textContent()).includes('whoever runs the relay can use your YouTube session'))
+  check('Without a session the section offers no REMOVE button', await dialog.getByRole('button', { name: 'REMOVE', exact: true }).count() === 0)
+  const sessionControls = await dialog.locator('.relay-session-actions').evaluate((element) => [...element.querySelectorAll('button, input')].map((control) => ({ width: Math.round(control.getBoundingClientRect().width), height: Math.round(control.getBoundingClientRect().height) })))
+  check('The file control is a touch target', sessionControls.length === 1 && sessionControls[0].width >= 44 && sessionControls[0].height >= 44, sessionControls)
+
+  await choose(dialog, 'cookies-fixture.txt', SIGNED_IN_COOKIES)
+  await dialog.locator('.session-status.is-ok').waitFor()
+  const signed = await sessionStatus(dialog).textContent()
+  check('A signed-in file is accepted and says so', signed === 'Session from cookies-fixture.txt, 2 cookies, signed in', signed)
+  check('A loaded session offers REMOVE', await dialog.getByRole('button', { name: 'REMOVE', exact: true }).count() === 1)
+  const saved = await stored()
+  check('The session is stored with its text, its name, and the time it was added', saved?.text === SIGNED_IN_COOKIES && saved?.name === 'cookies-fixture.txt' && Number.isFinite(saved?.addedAt), { name: saved?.name })
+  check('The test hook reports a signed-in session of two cookies', JSON.stringify(await hookSession()) === JSON.stringify({ loaded: true, signedIn: true, count: 2 }), await hookSession())
+
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  check('The queue strip marks the session next to the relay', (await strip()).includes('SESSION · ON') && (await strip()).includes('RELAY'), await strip())
+
+  await addYouTubeLink(page, LINK)
+  await loadAddedLink(page, 'b')
+  await page.waitForFunction(() => window.__wwitTest().b.playback === 'buffer', undefined, { timeout: 15000 })
+  const handed = await fakeSessions()
+  check('Every engine the acquisition started received the session', handed.length >= 1 && handed.every((entry) => entry.received && entry.signedIn && entry.count === 2 && entry.addedAt === saved.addedAt), handed)
+
+  const again = await openRelay()
+  await choose(again, 'cookies-partial.txt', ANONYMOUS_COOKIES)
+  await again.locator('.session-status.is-warn').waitFor()
+  const anonymous = await sessionStatus(again).textContent()
+  check('A file without a login is accepted with a warning', anonymous === 'Session from cookies-partial.txt, 2 cookies, not signed in: this file has no YouTube login, so YouTube may still ask you to sign in.', anonymous)
+  check('The test hook reports the replaced session as not signed in', (await hookSession()).signedIn === false && (await stored()).name === 'cookies-partial.txt', await hookSession())
+
+  await choose(again, 'not-cookies.txt', 'SID\tfixture-stray-value\n')
+  await again.locator('.session-status.is-error').waitFor()
+  const refused = await sessionStatus(again).textContent()
+  check('A file without the Netscape header is refused', /^This is not a cookies\.txt file/.test(refused) && (await again.locator('.session-status').getAttribute('role')) === 'alert', refused)
+  check('A refused file leaves the loaded session in place', (await stored()).name === 'cookies-partial.txt')
+
+  // A cookies.txt dropped on the section takes the same path as one chosen with the file control.
+  await again.locator('.relay-session').evaluate((section, text) => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(new File([text], 'dropped.txt', { type: 'text/plain' }))
+    section.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }))
+  }, SIGNED_IN_COOKIES)
+  await again.locator('.session-status.is-ok').waitFor()
+  const dropped = await sessionStatus(again).textContent()
+  check('A dropped cookies.txt is loaded like a chosen one', dropped === 'Session from dropped.txt, 2 cookies, signed in', dropped)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'TRY DEMO SET', exact: true }).waitFor()
+  const afterReload = await hookSession()
+  check('The session survives a reload', afterReload.loaded && afterReload.signedIn, afterReload)
+  const reopened = await openRelay()
+  check('The dialog shows the stored session again', (await sessionStatus(reopened).textContent()) === 'Session from dropped.txt, 2 cookies, signed in', await sessionStatus(reopened).textContent())
+  // The reload emptied the stand-in's record, so the engines started from here are counted afresh.
+  const enginesBeforeRemoval = (await fakeSessions()).length
+
+  await reopened.getByRole('button', { name: 'REMOVE', exact: true }).click()
+  check('REMOVE clears the stored session and the hook', (await stored()) === null && (await hookSession()).loaded === false && await reopened.getByRole('button', { name: 'REMOVE', exact: true }).count() === 0)
+  check('REMOVE leaves a status line and moves the focus to the file control', (await sessionStatus(reopened).textContent()).length > 0 && await reopened.getByLabel('Load cookies.txt').evaluate((element) => document.activeElement === element))
+  await page.keyboard.press('Escape')
+  await reopened.waitFor({ state: 'detached' })
+  check('The queue strip returns to the relay alone', !(await strip()).includes('SESSION'), await strip())
+  await addYouTubeLink(page, LINK)
+  await loadAddedLink(page, 'b')
+  await page.waitForFunction(() => window.__wwitTest().b.playback === 'buffer', undefined, { timeout: 15000 })
+  const afterRemoval = await fakeSessions()
+  check('An engine started after REMOVE receives no session', afterRemoval.length > enginesBeforeRemoval && afterRemoval.at(-1).received === false, afterRemoval.at(-1))
+
+  const printed = `${consoleLines.join('\n')}${await page.locator('body').textContent()}`
+  check('No cookie value appears in the console or on the page', COOKIE_VALUES.every((value) => !printed.includes(value)))
+  check('No browser, console, or network errors', errors.length === 0, errors)
+  await context.close()
+}
+
 async function missingRelay(check) {
   // Phone width, where the deck tabs exist.
   const { page, errors } = await open('fail:relay-missing', { width: 390, height: 844 })
@@ -514,6 +617,7 @@ try {
   await run('a load replaced before completion', replacedBeforeCompletion)
   for (const fallback of FALLBACKS) await run(`fallback: ${fallback.mode}`, (check, entry) => fallsBack(check, entry, fallback))
   await run('relay settings', relaySettings)
+  await run('a YouTube session file', sessionFile)
   await run('no relay configured', missingRelay)
   await run('engine start fails as an engine fault', engineStartFailure)
   await run('responsive layouts', responsive)

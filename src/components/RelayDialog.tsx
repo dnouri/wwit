@@ -2,17 +2,33 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, LoaderCircle, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { isLoopbackHost, probeRelay, readRelayConfig, readSavedRelayConfig, saveRelayConfig, validateRelayText } from '@/audio/relayConfig'
+import { parseYouTubeSession, readYouTubeSession, sessionSummary } from '@/audio/youtubeSession'
+import type { YouTubeSession } from '@/audio/types'
 import { useDialogFocus } from './useDialogFocus'
 
 interface Props {
   open: boolean
   onClose: () => void
   onSaved: () => void
+  onSession: (session: YouTubeSession | null) => void
 }
 
 type Status = { kind: 'idle' | 'testing' | 'ok' | 'error'; text: string }
+type SessionStatus = { kind: 'empty' | 'ok' | 'warn' | 'error'; text: string }
 
-function RelayForm({ onClose, onSaved }: Pick<Props, 'onClose' | 'onSaved'>) {
+// The status line of a stored session, read again each time the dialog opens. It names the file and counts
+// its cookies; a cookie value never reaches the interface.
+function storedSessionStatus(): SessionStatus {
+  const session = readYouTubeSession()
+  if (!session) return { kind: 'empty', text: 'No session loaded.' }
+  const { signedIn, count } = sessionSummary(session)
+  return {
+    kind: signedIn ? 'ok' : 'warn',
+    text: signedIn ? `Session from ${session.name}, ${count} cookies, signed in` : `Session from ${session.name}, ${count} cookies, not signed in: this file has no YouTube login, so YouTube may still ask you to sign in.`,
+  }
+}
+
+function RelayForm({ onClose, onSaved, onSession }: Pick<Props, 'onClose' | 'onSaved' | 'onSession'>) {
   const panel = useRef<HTMLElement>(null)
   useDialogFocus(true, onClose, panel)
   const effective = readRelayConfig()
@@ -20,7 +36,11 @@ function RelayForm({ onClose, onSaved }: Pick<Props, 'onClose' | 'onSaved'>) {
   const [key, setKey] = useState(effective?.key ?? '')
   const [stored, setStored] = useState(() => Boolean(readSavedRelayConfig()))
   const [status, setStatus] = useState<Status>({ kind: 'idle', text: stored ? 'Saved in this browser.' : 'Not saved yet.' })
+  const [sessionStatus, setSessionStatus] = useState<SessionStatus>(storedSessionStatus)
+  const [dragging, setDragging] = useState(false)
   const probe = useRef<AbortController | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const dragDepth = useRef(0)
 
   useEffect(() => () => probe.current?.abort(), [])
 
@@ -62,6 +82,30 @@ function RelayForm({ onClose, onSaved }: Pick<Props, 'onClose' | 'onSaved'>) {
     onSaved()
   }
 
+  // One cookies.txt per session. The text is read, judged, and handed on; it is not kept in the dialog.
+  const loadCookies = async (file: File | undefined) => {
+    if (!file) return
+    if (!/\.txt$/i.test(file.name)) {
+      setSessionStatus({ kind: 'error', text: 'Load a cookies.txt file.' })
+      return
+    }
+    const result = parseYouTubeSession(await file.text(), file.name)
+    if (!result.ok) {
+      setSessionStatus({ kind: 'error', text: result.message })
+      return
+    }
+    onSession(result.session)
+    setSessionStatus(storedSessionStatus())
+  }
+
+  const removeSession = () => {
+    onSession(null)
+    setSessionStatus({ kind: 'empty', text: 'Session removed. YouTube is asked anonymously again.' })
+    fileInput.current?.focus()
+  }
+
+  const hasSession = sessionStatus.kind === 'ok' || sessionStatus.kind === 'warn'
+
   return (
     <div className="dialog-backdrop is-relay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section ref={panel} className="relay-dialog" role="dialog" aria-modal="true" aria-labelledby="relay-title">
@@ -93,13 +137,40 @@ function RelayForm({ onClose, onSaved }: Pick<Props, 'onClose' | 'onSaved'>) {
             <button className="relay-test" onClick={() => void test()} disabled={status.kind === 'testing' || !url.trim()}>TEST RELAY</button>
             <button className="relay-save" onClick={save} disabled={!url.trim()}>SAVE</button>
           </div>
+
+          <section
+            className={`relay-session${dragging ? ' is-dragging' : ''}`}
+            aria-labelledby="relay-session-title"
+            onDragEnter={(event) => { event.preventDefault(); dragDepth.current += 1; setDragging(true) }}
+            onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }}
+            onDragLeave={() => { dragDepth.current = Math.max(0, dragDepth.current - 1); if (dragDepth.current === 0) setDragging(false) }}
+            onDrop={(event) => {
+              event.preventDefault()
+              dragDepth.current = 0
+              setDragging(false)
+              void loadCookies(event.dataTransfer.files[0])
+            }}
+          >
+            <h3 id="relay-session-title" className="relay-session-title">YOUTUBE SESSION</h3>
+            <p className="relay-hint relay-session-help">YouTube asks some networks to sign in. Export the cookies of a signed-in YouTube window as cookies.txt and load them here. The cookies travel through your relay, and whoever runs the relay can use your YouTube session. Remove them when you are done.</p>
+            <div className="relay-session-actions">
+              <label className="relay-file">LOAD COOKIES.TXT
+                <input ref={fileInput} type="file" accept=".txt" aria-label="Load cookies.txt" onChange={(event) => { void loadCookies(event.target.files?.[0]); event.target.value = '' }} />
+              </label>
+              {hasSession && <button className="relay-session-remove" onClick={removeSession}>REMOVE</button>}
+            </div>
+            <p className={`session-status is-${sessionStatus.kind === 'empty' ? 'idle' : sessionStatus.kind}`} role={sessionStatus.kind === 'error' || sessionStatus.kind === 'warn' ? 'alert' : 'status'}>
+              {(sessionStatus.kind === 'error' || sessionStatus.kind === 'warn') && <AlertTriangle size={15} aria-hidden="true" />}
+              <span>{sessionStatus.text}</span>
+            </p>
+          </section>
         </div>
       </section>
     </div>
   )
 }
 
-export default function RelayDialog({ open, onClose, onSaved }: Props) {
+export default function RelayDialog({ open, onClose, onSaved, onSession }: Props) {
   if (!open) return null
-  return <RelayForm onClose={onClose} onSaved={onSaved} />
+  return <RelayForm onClose={onClose} onSaved={onSaved} onSession={onSession} />
 }

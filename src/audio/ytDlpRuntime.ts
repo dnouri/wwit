@@ -1,4 +1,5 @@
 import type { RelayConfig } from './relayConfig'
+import type { YouTubeSession } from './types'
 
 export interface YouTubeMetadata {
   title: string
@@ -13,8 +14,8 @@ export interface YouTubeRuntime {
   terminate(): void
 }
 
-/** `signal` ends a start that has not finished; see `RuntimeAssets.startMs` for starts nobody is waiting on. */
-export type YouTubeRuntimeFactory = (relay: RelayConfig, signal?: AbortSignal) => Promise<YouTubeRuntime>
+/** `signal` ends a start that has not finished; see `RuntimeAssets.startMs` for starts nobody is waiting on. `session` is the cookies.txt the engine signs its calls with. */
+export type YouTubeRuntimeFactory = (relay: RelayConfig, signal?: AbortSignal, session?: YouTubeSession | null) => Promise<YouTubeRuntime>
 
 // Pyodide boots faster from the package's snapshot than from a wheel, and single-file audio needs no ffmpeg.
 const OPTIONS = { format: 'bestaudio[ext=m4a]/bestaudio', noplaylist: true, ffmpeg_location: '/no-ffmpeg', socket_timeout: 15 }
@@ -75,7 +76,7 @@ function captureYtDlpWorker(): { current: () => Worker | undefined; restore: () 
 
 export function createYtDlpRuntimeFactory(assets: RuntimeAssets = {}): YouTubeRuntimeFactory {
   const startMs = assets.startMs ?? DEFAULT_START_MS
-  return async (relay, signal) => {
+  return async (relay, signal, session) => {
     const { createYtDlp } = await import('@project516/yt-dlp-wasm')
     const captured = captureYtDlpWorker()
     // Ends the start from outside: the worker is stopped, and the error event rejects the boot request the
@@ -94,6 +95,8 @@ export function createYtDlpRuntimeFactory(assets: RuntimeAssets = {}): YouTubeRu
         // A same-origin relay is configured as a path; yt-dlp only accepts an absolute http(s) URL.
         corsProxy: new URL(relay.url, document.baseURI).href,
         corsProxyKey: relay.key,
+        // The file stays in the engine's memory and rides on every request as the Cookie header.
+        cookies: session?.text,
         // Relative URLs would resolve against the worker's location, so make it absolute here.
         pyodideIndexURL: assets.pyodideIndexURL ?? new URL('pyodide/', document.baseURI).href,
         onLog: assets.log,

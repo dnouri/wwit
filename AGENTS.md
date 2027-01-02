@@ -36,6 +36,7 @@ npm run verify:audio        # the engine's output samples, in Chromium
 npm run verify:firefox      # the system Firefox through WebDriver BiDi; LIVE=1 adds a real video
 npm run verify:standalone   # the Node relay with no Cloudflare Worker, with and without TLS
 npm run verify:live         # real YouTube through the engine; needs the network, not part of npm test
+npm run verify:session      # the seeded video with a signed-in cookies.txt, or SESSION=none without one; writes tmp/session-check.json
 npm run deploy:static -- <dir>  # build and copy dist/ into a static host's folder, with release.json
 npm run deploy:relay        # publish the project's relay to Cloudflare Workers; needs a wrangler login
 npm run serve:static -- <website root> [port]  # serve a website folder the way its Netlify configuration does
@@ -71,6 +72,7 @@ Not verified: Safari, iOS, and Android; a deployed Cloudflare Worker; the relay 
 - `src/audio/youtubeAcquisition.ts` queues jobs behind one runtime per relay, arms a watchdog for each phase, tears down a hung runtime, and turns every failure into a `UserError` with a safe message.
 - `src/audio/ytDlpRuntime.ts` adapts `@project516/yt-dlp-wasm`: lazy import, self-hosted Pyodide, no ffmpeg, metadata parsing. It records the worker the library constructs, by wrapping `globalThis.Worker` for the duration of the call, so a start that never finishes can be ended: the worker is terminated and an `error` event makes the library reject its boot request. Each acquisition slot passes an `AbortSignal`; a start nobody waits on (`warm()`) is bounded at 65 s.
 - `src/audio/relayConfig.ts` resolves, validates, stores, and probes the relay. The key never leaves this module in a message.
+- `src/audio/youtubeSession.ts` reads, judges, and stores the YouTube session (`YouTubeSession` in `types.ts`: the Netscape cookies.txt text, the file name, and the time it was added). A file is accepted when it starts with the Netscape header and holds a cookie for `youtube.com`; it is signed in when `LOGIN_INFO` and a SAPISID-family cookie are present, and a file without them is accepted with a warning. The runtime factory takes the session and the adapter hands its text to the engine as `cookies`; the acquisition keys its engine on the relay and the session's `addedAt`, so a new or removed session starts a fresh engine, and a job keeps the session it started with. Cookie values are never logged, and `window.__wwitTest()` reports only `session: { loaded, signedIn, count }`.
 - `src/audio/acquireFake.ts` is the lazy fake engine behind `?acquire=<mode>`: `ok`, `slow`, `timeout`, `fail:unavailable`, `fail:download`, `fail:relay`, `fail:relay-missing`, `fail:decode`. A normal page never fetches it.
 - `src/audio/engine.ts` owns Web Audio and Signalsmith Stretch. The graph is stretch, three EQ bands, high-pass, low-pass, trim, channel level, crossfade gain, a per-deck gate, analyser, master, limiter. The gate closes over 20 ms before a pause, because the stretcher keeps about 126 ms of sound after a stop and then cuts it. The constructor takes an optional context, which the sample-level checks use to render offline. `decode` takes a `Blob` or `ArrayBuffer`. A per-deck promise chain serializes transport operations.
 - `src/audio/analysis.worker.ts` estimates BPM and beat offset away from the UI thread. `src/audio/analysis.ts` owns the worker singleton.
@@ -93,6 +95,8 @@ The YouTube iframe is cross-origin and does not expose audio to Web Audio. WWIT 
 5. `decodeAudioData` decodes the stream, `makeWaveformPeaks` derives the waveform, and the engine takes the samples. Analysis copies its slice first, because `engine.loadBuffer` hands the buffer to the audio thread with a transfer list and the samples leave the main thread.
 
 A warm runtime skips the probe. An aborted or stalled job terminates the runtime, and the next job rebuilds it. A clean yt-dlp error, such as a private video, keeps the runtime.
+
+YouTube refuses anonymous requests from some networks, datacenter addresses among them, with "Sign in to confirm you're not a bot". A visitor can load the cookies of a signed-in YouTube window as cookies.txt under RELAY, and the engine then signs its API calls with the session. The cookies travel through the relay as the Cookie header, so whoever runs the relay can use the session. When the relay answers "Target host is not allowed" while the metadata is read, YouTube has bounced the request to a sign-in page on another host; the deck says so and points at RELAY. A download-phase refusal and a real relay fault keep their relay wording.
 
 The relay protocol is what yt-dlp's fetch handler expects. The request is `GET|HEAD|POST <relay>?url=<encoded target>` with the upstream headers as JSON in `X-Ytdlp-Headers` and an optional `X-Ytdlp-Key`. The answer is always HTTP 200 with the upstream body, `X-Ytdlp-Status`, `X-Ytdlp-Reason`, and `X-Ytdlp-Response-Headers` as a JSON array of pairs. Relays must expose those headers with `Access-Control-Expose-Headers`. Any other status is a relay fault, which yt-dlp reports as `CORS proxy error <status>`. Redirects are handed back instead of followed, and a decoded body drops its stale `Content-Length`.
 
@@ -124,7 +128,7 @@ Analysis uses the first channel and at most the first 120 seconds. Half/double-t
 
 ### 3. YouTube can refuse the relay
 
-YouTube throttles datacenter addresses and asks some of them to sign in. When that happens the deck says so and falls back. It is the most likely failure for a hosted relay, and no code here can prevent it. A relay on a residential address works best.
+YouTube throttles datacenter addresses and asks some of them to sign in. When that happens the deck says so and falls back. It is the most likely failure for a hosted relay, and no code here can prevent it. A relay on a residential address works best. A loaded YouTube session gets past the request in many cases, but YouTube rotates the cookies of an account that is used from a new address, and yt-dlp then reports "The provided YouTube account cookies are no longer valid" and the request is refused again. The visitor has to export a fresh file. `npm run verify:session` records what happens with and without a session file through a relay of your choice.
 
 ### 4. The engine's yt-dlp is pinned
 

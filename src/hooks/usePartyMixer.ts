@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { analyzeSamples } from '@/audio/analysis'
 import { MixerAudioEngine } from '@/audio/engine'
 import { readRelayConfig, relayLabel } from '@/audio/relayConfig'
+import { readYouTubeSession, saveYouTubeSession, sessionSummary } from '@/audio/youtubeSession'
 import { createTrackLoader, isAbort, type TrackLoader } from '@/audio/trackLoader'
 import { parseYouTubeUrl } from '@/audio/youtube'
 import { createYtDlpRuntimeFactory } from '@/audio/ytDlpRuntime'
@@ -11,7 +12,7 @@ import type { FakeMode } from '@/audio/acquireFake'
 import type { YouTubeDeckHandle } from '@/components/YouTubeDeck'
 import {
   STAGE_LABEL, downloadPercent, effectiveBpm, initialDeck, isBufferDeck, isEmbedDeck, isPlayable, otherDeck, readyForMix, wallSecondsLeft,
-  youTubeTitleIsProvisional, type DeckId, type DeckPlayback, type DeckState, type EngineDeckSnapshot, type LibraryTrack, type LoadProgress, type MixerSettings, type SyncMode, type UserError,
+  youTubeTitleIsProvisional, type DeckId, type DeckPlayback, type DeckState, type EngineDeckSnapshot, type LibraryTrack, type LoadProgress, type MixerSettings, type SyncMode, type UserError, type YouTubeSession,
 } from '@/audio/types'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -28,8 +29,13 @@ const FAKE_MODES: readonly FakeMode[] = ['ok', 'slow', 'timeout', 'fail:unavaila
 function fakeAcquisitionFor(search: string) {
   const mode = FAKE_MODES.find((candidate) => candidate === new URLSearchParams(search).get('acquire'))
   if (!mode) return undefined
+  // The stand-in engine notes what the acquisition handed it: whether a session arrived and whether it holds a
+  // YouTube login. The cookie text and the file name are left out, as they are everywhere outside the engine.
   const deps: AcquisitionDeps = {
-    runtimeFactory: () => import('@/audio/acquireFake').then((fake) => fake.createFakeRuntime(mode)),
+    runtimeFactory: (_relay, _signal, session) => {
+      window.__wwitFakeSessions = [...(window.__wwitFakeSessions ?? []), session ? { received: true, addedAt: session.addedAt, signedIn: sessionSummary(session).signedIn, count: sessionSummary(session).count } : { received: false }]
+      return import('@/audio/acquireFake').then((fake) => fake.createFakeRuntime(mode))
+    },
     probe: async () => ({ ok: true }),
     ...(mode === 'timeout' ? { timeouts: { stallMs: 800 } } : {}),
   }
@@ -70,11 +76,18 @@ interface MixerReading {
   autoMix: boolean
   autoStatus: string
   relay: string | null
+  /** Whether a YouTube session is loaded, and whether it holds a YouTube login. Never the cookies themselves. */
+  session: { loaded: boolean; signedIn: boolean; count: number }
 }
+
+/** What a stand-in engine was handed, for the checks of the session import. */
+interface FakeSessionReading { received: boolean; signedIn?: boolean; count?: number; addedAt?: number }
 
 declare global {
   interface Window {
     __wwitTest?: () => MixerReading
+    /** Stand-in engine only: one entry per engine the acquisition started. */
+    __wwitFakeSessions?: FakeSessionReading[]
     /** Verify mode only: the live AudioContext, so checks can observe the audio thread itself. */
     __wwitAudioContext?: () => AudioContext | Promise<AudioContext>
   }
@@ -114,6 +127,11 @@ export function usePartyMixer() {
   const settingsRef = useRef(settings)
   const [relay, setRelay] = useState(() => currentRelay())
   const relayRef = useRef(relay)
+  // The session a job starts with is the one it keeps. A change while a job runs applies to the next job and to
+  // the engine it boots, which is why the acquisition keys its engine on the session's `addedAt`.
+  const [session, setSession] = useState<YouTubeSession | null>(() => readYouTubeSession())
+  const sessionRef = useRef(session)
+  const sessionInfoRef = useRef(sessionSummary(session))
   const [autoMix, setAutoMix] = useState(false)
   const autoMixRef = useRef(autoMix)
   const [autoStatus, setAutoStatus] = useState('Ready when you are')
@@ -178,7 +196,7 @@ export function usePartyMixer() {
       commitQueue((current) => [...current, ...tracks])
       toast.success(`${tracks.length} YouTube ${tracks.length === 1 ? 'link' : 'links'} added`)
       // Starting the engine now saves its boot time when the first link reaches a deck.
-      void loader.warm(currentRelay())
+      void loader.warm(currentRelay(), sessionRef.current)
     }
     if (rejected) toast.warning(`${rejected} ${rejected === 1 ? 'link' : 'links'} skipped`, { description: 'Paste individual YouTube video URLs. Playlist-only and non-YouTube links are not supported.' })
   }
@@ -249,6 +267,7 @@ export function usePartyMixer() {
       if (!isCurrent()) return
       const prepared = await loader.prepare(track, {
         relay: track.kind === 'youtube' ? currentRelay() : undefined,
+        session: track.kind === 'youtube' ? sessionRef.current : undefined,
         signal: controller.signal,
         onProgress: (progress) => { if (isCurrent()) updateDeck(id, { playback: { kind: 'loading', progress } }) },
         onMetadata: (metadata) => {
@@ -777,7 +796,7 @@ export function usePartyMixer() {
     const tokens = text.split(/\s+/).filter(Boolean)
     const firstId = tokens.length ? parseYouTubeUrl(tokens[0]) : null
     if (firstId) {
-      void loader.warm(currentRelay())
+      void loader.warm(currentRelay(), sessionRef.current)
       await loadTrack(id, youTubeTrack(firstId), false, false)
       if (tokens.length > 1) addYouTubeLinks(tokens.slice(1).join(' '))
       return
@@ -800,7 +819,17 @@ export function usePartyMixer() {
   function relayChanged() {
     const next = currentRelay()
     setRelay(next)
-    void loader.warm(next)
+    void loader.warm(next, sessionRef.current)
+  }
+
+  /** Stores a session, or removes it with `null`, and starts the engine that will use it. A running job keeps the one it started with. */
+  function changeYouTubeSession(next: YouTubeSession | null) {
+    const persisted = saveYouTubeSession(next)
+    sessionRef.current = next
+    sessionInfoRef.current = sessionSummary(next)
+    setSession(next)
+    if (next && !persisted) toast.warning('YouTube session kept for this session only', { description: 'This browser would not store the cookies.' })
+    void loader.warm(currentRelay(), next)
   }
 
   useEffect(() => {
@@ -835,6 +864,7 @@ export function usePartyMixer() {
       autoMix: autoMixRef.current,
       autoStatus: autoStatusRef.current,
       relay: relayRef.current ? relayLabel(relayRef.current) : null,
+      session: sessionInfoRef.current,
     })
     window.__wwitAudioContext = () => engine.audioContext || engine.ensureContext()
     return () => {
@@ -899,6 +929,7 @@ export function usePartyMixer() {
     autoMix,
     autoStatus,
     relay,
+    session,
     engine,
     registerYouTubeDeck,
     addFiles,
@@ -938,6 +969,7 @@ export function usePartyMixer() {
     getVisualSnapshot,
     getPeaks,
     relayChanged,
+    changeYouTubeSession,
   }
 }
 

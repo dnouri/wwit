@@ -1,7 +1,7 @@
 import { createDemoBuffer, makeWaveformPeaks } from './demo'
 import type { MixerAudioEngine } from './engine'
 import type { RelayConfig } from './relayConfig'
-import type { LibraryTrack, LoadProgress, UserError, YouTubeTrack } from './types'
+import type { LibraryTrack, LoadProgress, UserError, YouTubeSession, YouTubeTrack } from './types'
 import type { YouTubeAcquisition } from './youtubeAcquisition'
 import type { YouTubeMetadata } from './ytDlpRuntime'
 
@@ -12,6 +12,7 @@ export interface TrackLoaderDeps {
 
 export interface PrepareOptions {
   relay?: RelayConfig
+  session?: YouTubeSession | null
   signal?: AbortSignal
   onProgress?: (progress: LoadProgress) => void
   onMetadata?: (metadata: YouTubeMetadata) => void
@@ -54,6 +55,7 @@ export function createTrackLoader({ engine, acquisition }: TrackLoaderDeps) {
     let metadata: YouTubeMetadata | null = null
     const outcome = await acquisition.acquire(track.videoId, {
       relay: options.relay,
+      session: options.session,
       signal,
       onProgress: options.onProgress,
       onMetadata: (found) => {
@@ -84,7 +86,7 @@ export function createTrackLoader({ engine, acquisition }: TrackLoaderDeps) {
 
   return {
     prepare,
-    warm: (relay?: RelayConfig) => acquisition.warm(relay),
+    warm: (relay?: RelayConfig, session?: YouTubeSession | null) => acquisition.warm(relay, session),
     dispose: () => acquisition.dispose(),
   }
 }

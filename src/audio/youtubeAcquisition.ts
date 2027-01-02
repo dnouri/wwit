@@ -1,9 +1,10 @@
 import { probeRelay, type RelayConfig, type RelayProbe } from './relayConfig'
 import { createYtDlpRuntimeFactory, supportsJspi, type YouTubeMetadata, type YouTubeRuntime, type YouTubeRuntimeFactory } from './ytDlpRuntime'
-import type { LoadProgress, UserError, UserErrorCode } from './types'
+import type { LoadProgress, UserError, UserErrorCode, YouTubeSession } from './types'
 
 export interface AcquireOptions {
   relay?: RelayConfig
+  session?: YouTubeSession | null
   signal?: AbortSignal
   onProgress?: (progress: LoadProgress) => void
   onMetadata?: (metadata: YouTubeMetadata) => void
@@ -23,7 +24,7 @@ export interface AcquisitionDeps {
 
 export interface YouTubeAcquisition {
   acquire(videoId: string, options?: AcquireOptions): Promise<AcquireOutcome>
-  warm(relay?: RelayConfig): Promise<void>
+  warm(relay?: RelayConfig, session?: YouTubeSession | null): Promise<void>
   dispose(): void
 }
 
@@ -50,6 +51,9 @@ class Watchdog extends Error {
 const ABORTED: AcquireOutcome = { kind: 'failure', error: { code: 'aborted', message: 'Cancelled.' } }
 const failure = (code: UserErrorCode, message: string): AcquireOutcome => ({ kind: 'failure', error: { code, message } })
 const relayKey = (relay: RelayConfig) => `${relay.url}\n${relay.key ?? ''}`
+// One engine per relay and per session. A session that is loaded, replaced, or removed starts a fresh engine,
+// because the cookie file is written when the engine boots.
+const runtimeKey = (relay: RelayConfig, session: YouTubeSession | null | undefined) => `${relayKey(relay)}\n${session?.addedAt ?? ''}`
 const cleanYtDlpError = (error: unknown) => error instanceof Error && error.name === 'YtDlpError'
 
 function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -85,13 +89,18 @@ function relayProblem(message: string): UserError | null {
   return null
 }
 
-function describe(error: unknown, phase: CallPhase): UserError {
+function describe(error: unknown, phase: CallPhase, signedIn: boolean): UserError {
   const message = error instanceof Error ? error.message : String(error)
   if (phase === 'start') return { code: 'unavailable', message: 'The audio engine could not start. Check the connection and reload.' }
+  // YouTube bounces a network it distrusts to a sign-in page on a host the relay does not forward to. While the
+  // metadata is read, that refusal is YouTube's; the relay only reports where the request was headed.
+  if (phase === 'metadata' && /CORS proxy error 403[^]*Target host is not allowed/i.test(message)) {
+    return { code: 'unavailable', message: 'YouTube wants this network to sign in. Load a YouTube session under RELAY, or try later or from another network.' }
+  }
   const relay = relayProblem(message)
   if (relay) return relay
   if (/sign in to confirm/i.test(message)) {
-    return { code: 'unavailable', message: 'YouTube is refusing anonymous requests from this network. Try again later or from another network.' }
+    return { code: 'unavailable', message: signedIn ? 'YouTube is refusing this network even with the loaded session. Try again later or from another network.' : 'YouTube is refusing anonymous requests from this network. Load a YouTube session under RELAY, or try later or from another network.' }
   }
   const detail = detailOf(error)
   if (phase === 'metadata') {
@@ -109,6 +118,7 @@ export function createYouTubeAcquisition(deps: AcquisitionDeps = {}): YouTubeAcq
   interface Job {
     videoId: string
     relay?: RelayConfig
+    session?: YouTubeSession | null
     signal?: AbortSignal
     onProgress?: AcquireOptions['onProgress']
     onMetadata?: AcquireOptions['onMetadata']
@@ -140,15 +150,15 @@ export function createYouTubeAcquisition(deps: AcquisitionDeps = {}): YouTubeAcq
     runtime.terminate()
   }
 
-  function runtimeFor(relay: RelayConfig): Slot {
-    const key = relayKey(relay)
+  function runtimeFor(relay: RelayConfig, session: YouTubeSession | null | undefined): Slot {
+    const key = runtimeKey(relay, session)
     if (slot?.key === key) return slot
     const previous = slot
     slot = null
     previous?.controller.abort(new Error('This runtime finished starting after it was no longer needed.'))
     previous?.runtime?.terminate()
     const entry: Slot = { key, runtime: null, controller: new AbortController(), promise: Promise.resolve(null as never) }
-    entry.promise = factory(relay, entry.controller.signal).then((runtime) => {
+    entry.promise = factory(relay, entry.controller.signal, session).then((runtime) => {
       if (slot !== entry) {
         runtime.terminate()
         throw new Error('This runtime finished starting after it was no longer needed.')
@@ -190,11 +200,12 @@ export function createYouTubeAcquisition(deps: AcquisitionDeps = {}): YouTubeAcq
 
     try {
       const relay = job.relay
+      const session = job.session
       if (!relay) return settle(job, failure('relay-missing', 'Set up a relay to fetch YouTube audio in this browser.'))
       if (!supportsJspi()) return settle(job, failure('unsupported-browser', 'This browser cannot run the YouTube audio engine. Use a current Chrome, Firefox, or Safari.'))
 
       // A live runtime proves the relay answers, so only a cold start pays for the probe.
-      if (slot?.key !== relayKey(relay) || !slot.runtime) {
+      if (slot?.key !== runtimeKey(relay, session) || !slot.runtime) {
         emit({ stage: 'checking' })
         arm(timeouts.probeMs, 'probe')
         const verdict = await probe(relay, controller.signal)
@@ -205,7 +216,7 @@ export function createYouTubeAcquisition(deps: AcquisitionDeps = {}): YouTubeAcq
       }
 
       arm(timeouts.startMs, 'start')
-      pending = runtimeFor(relay)
+      pending = runtimeFor(relay, session)
       const runtime = await abortable(pending.promise, controller.signal)
       disarm()
       if (job.done) return
@@ -266,7 +277,7 @@ export function createYouTubeAcquisition(deps: AcquisitionDeps = {}): YouTubeAcq
       }
       // A clean yt-dlp error leaves the interpreter idle; any other failure leaves the worker unusable.
       if (job.runtime && !cleanYtDlpError(error)) discard(job.runtime)
-      settle(job, { kind: 'failure', error: describe(error, phase) })
+      settle(job, { kind: 'failure', error: describe(error, phase, Boolean(job.session?.text)) })
     } finally {
       job.detach()
       if (interrupt === onAbort) interrupt = null
@@ -288,7 +299,7 @@ export function createYouTubeAcquisition(deps: AcquisitionDeps = {}): YouTubeAcq
   return {
     acquire(videoId, options = {}) {
       return new Promise<AcquireOutcome>((resolve) => {
-        const job: Job = { videoId, relay: options.relay, signal: options.signal, onProgress: options.onProgress, onMetadata: options.onMetadata, resolve, done: false, runtime: null, detach: () => {} }
+        const job: Job = { videoId, relay: options.relay, session: options.session, signal: options.signal, onProgress: options.onProgress, onMetadata: options.onMetadata, resolve, done: false, runtime: null, detach: () => {} }
         if (disposed || job.signal?.aborted) return settle(job, ABORTED)
         const leaveQueue = () => {
           const index = waiting.indexOf(job)
@@ -302,9 +313,9 @@ export function createYouTubeAcquisition(deps: AcquisitionDeps = {}): YouTubeAcq
       })
     },
 
-    warm(relay) {
+    warm(relay, session) {
       if (!relay || disposed || active || waiting.length || !supportsJspi()) return Promise.resolve()
-      return runtimeFor(relay).promise.then(() => undefined, () => undefined)
+      return runtimeFor(relay, session).promise.then(() => undefined, () => undefined)
     },
 
     dispose() {

@@ -21,7 +21,7 @@ export default function HelpDialog({ open, onClose }: { open: boolean; onClose: 
           <section className="help-explain">
             <h3>How YouTube audio is acquired</h3>
             <p>The README section “How YouTube acquisition works” covers every step below, the relay protocol included.</p>
-            <p>The YouTube player does not expose audio to Web Audio, so WWIT asks yt-dlp for the stream instead. That engine needs a recent browser (Chrome 137, Firefox 153, Safari 27, or newer) and a relay that forwards to YouTube. Videos up to 15 minutes load; live streams do not. Whoever runs the relay can see which videos you request, so use your own or one you trust.</p>
+            <p>The YouTube player does not expose audio to Web Audio, so WWIT asks yt-dlp for the stream instead. That engine needs a recent browser (Chrome 137, Firefox 153, Safari 27, or newer) and a relay that forwards to YouTube. Videos up to 15 minutes load; live streams do not. Whoever runs the relay can see which videos you request, so use your own or one you trust. When YouTube asks your network to sign in, export the cookies of a signed-in YouTube window as <code>cookies.txt</code> and load them under <strong>RELAY</strong> as a YouTube session; they travel through the relay too, so whoever runs it can use that session until you remove it.</p>
             <a href="https://github.com/Project516/yt-dlp-wasm" target="_blank" rel="noreferrer">How the browser engine works <ExternalLink size={13} /></a>
           </section>
           <section className="help-explain">

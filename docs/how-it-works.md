@@ -54,6 +54,14 @@ The browser needs a recent feature, JavaScript Promise Integration, to run the e
 
 The whole track is loaded into memory before it plays. There is no partial playback and no cache between visits. The next track in the queue is loaded onto the free deck while the current one plays, so a transition can start at once.
 
+### Signing in
+
+YouTube asks some networks to sign in before it answers, and a relay on a datacenter address is often one of them. WWIT can then send the cookies of a signed-in YouTube session with its requests. Under **RELAY**, in the section **YOUTUBE SESSION**, load a `cookies.txt` file: choose it with **LOAD COOKIES.TXT** or drop it on the section. A browser extension such as "Get cookies.txt LOCALLY" exports one from a window that is signed in to YouTube.
+
+The file needs the Netscape header line and at least one cookie for `youtube.com`. WWIT does not read the cookies itself; it checks only whether the file holds a YouTube login (`LOGIN_INFO` and a `SAPISID` cookie). A file without one is accepted with a warning, because YouTube may still ask that network to sign in. The queue shows **SESSION · ON** while a session is loaded, and **REMOVE** discards it.
+
+The engine starts afresh with the session, and a track that was already loading keeps the engine it started with. YouTube rotates the cookies of an account that is used from a new address, so a file can stop working; export it again from a signed-in window.
+
 When YouTube audio cannot be loaded, the deck falls back to the official player and says why. That happens when the browser is too old, when there is no relay, when the relay cannot be reached, when YouTube refuses the request (it does that for some networks, and then asks you to sign in at YouTube), or when the video is private, removed, or blocked. The deck offers **RETRY**, and **RELAY** when the relay is the likely cause.
 
 ### The relay
@@ -97,6 +105,7 @@ src/audio/
   youtubeAcquisition.ts      Job queue, timeouts, relay snapshots, failure reasons
   ytDlpRuntime.ts            The adapter for @project516/yt-dlp-wasm
   relayConfig.ts             Relay resolution, validation, storage, and probe
+  youtubeSession.ts          The YouTube session: parsing, judgement, and storage
   acquireFake.ts             A stand-in engine for the checks
   youtube.ts                 YouTube's iframe player, link parser, error list
 src/components/              Decks, mixer, queue, waveform, dialogs, relay settings
@@ -114,6 +123,8 @@ Files are decoded and analyzed on your device and are never uploaded. WWIT has n
 
 For a YouTube link, the video's address and YouTube's requests for it pass through the relay the website runs or the one you set. Whoever runs the relay can see which videos you load, and YouTube sees the relay's address instead of yours.
 
-The relay address, its access key, the tempo strategy, the fixed tempo, the transition length, and the tempo-change preference are stored in your browser. Loaded tracks and the decks are not. YouTube audio is not kept for offline use.
+When you load a YouTube session, its cookies pass through the relay with every request as well. Whoever runs the relay can use that session, which is why the session should be removed when it is no longer needed.
+
+The relay address, its access key, the loaded YouTube session, the tempo strategy, the fixed tempo, the transition length, and the tempo-change preference are stored in your browser. Loaded tracks and the decks are not. YouTube audio is not kept for offline use.
 
 Use only recordings you are allowed to acquire, process, and perform, and follow YouTube's terms.

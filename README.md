@@ -57,6 +57,8 @@ When WWIT has no relay, or YouTube will not hand over the audio, the deck shows 
 
 Click **RELAY** to enter the address of your relay and, if it has one, its access key. Click **TEST RELAY** to check it before you save it.
 
+If YouTube asks your network to sign in, load the cookies of a signed-in YouTube window as a `cookies.txt` file under **YOUTUBE SESSION** in the same dialog. The cookies travel through your relay, and whoever runs the relay can use your YouTube session, so remove them when you are done.
+
 <img src="docs/screenshots/relay-dialog.png" alt="The relay settings dialog" width="100%">
 
 ## Controls
