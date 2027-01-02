@@ -14,14 +14,11 @@ export const CONNECTOR_PROTOCOL_VERSION = 1
 export const CONNECTOR_SESSION_NAME = 'Browser extension'
 
 /**
- * The extension's ID in each browser. Chromium derives it from the public key in the extension's manifest, so
- * every install has the same one. Firefox pins its own with `browser_specific_settings.gecko.id`; that support
- * is not verified, so the place is empty until it is, and an empty ID is skipped.
+ * The extension's ID in Chromium, which derives it from the public key in the extension's manifest, so every
+ * install has the same one. Firefox has no such path: the page there reaches a content script of the
+ * extension through `postToWindow`, and never names the extension.
  */
-export const CONNECTOR_IDS: Readonly<Record<'chromium' | 'firefox', string>> = {
-  chromium: 'lhfelmdphhnkccdngmoloagcmpndiool',
-  firefox: '',
-}
+export const CONNECTOR_IDS: readonly string[] = ['lhfelmdphhnkccdngmoloagcmpndiool']
 
 export type ConnectorFailure = 'unreachable' | 'bad-request' | 'no-cookies' | 'denied' | 'unsupported-version' | 'internal' | 'invalid-answer'
 export type ConnectorResult = { ok: true; session: YouTubeSession } | { ok: false; code: ConnectorFailure; message: string }
@@ -59,6 +56,11 @@ declare global {
 const runtime = () => window.chrome?.runtime
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const PAGE_POLL_MS = 250
+const PAGE_WINDOW_MS = 2000
+
+const newRequestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+
 /**
  * Sends one message to one extension ID and settles with its answer, or rejects when nobody answers: an
  * unknown ID, a refused origin, or a timeout. The callback and the promise form are both accepted, so the
@@ -86,16 +88,74 @@ function send(id: string, message: unknown, timeoutMs: number): Promise<unknown>
   })
 }
 
-/** Asks each known ID in turn and settles with the first answer, or with null when none answered. */
-async function ask(timeoutMs: number): Promise<ConnectorAnswer | null> {
-  for (const id of Object.values(CONNECTOR_IDS)) {
-    if (!id) continue
+/**
+ * The Firefox path: posts the request to the page's own window, with a fresh `requestId` each time, every
+ * 250 ms for two seconds, because the content script that answers is placed when the page has finished
+ * loading, which can be after this ran. An answer counts only when it comes from this window and carries
+ * a `requestId` this page sent. Settles with the answer, or rejects when nobody answered in time.
+ */
+function postToWindow(): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const sent = new Set<string>()
+    let settled = false
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data
+      // The page hears its own requests as well; they carry the type and no answer does.
+      if (event.source !== window || !isRecord(data) || data.type === CONNECTOR_MESSAGE_TYPE || typeof data.requestId !== 'string' || !sent.has(data.requestId)) return
+      settle(data)
+    }
+    const settle = (answer?: unknown, error?: Error) => {
+      if (settled) return
+      settled = true
+      window.removeEventListener('message', onMessage)
+      window.clearInterval(repeat)
+      window.clearTimeout(timer)
+      if (error) reject(error)
+      else resolve(answer)
+    }
+    const ask = () => {
+      const requestId = newRequestId()
+      sent.add(requestId)
+      window.postMessage({ type: CONNECTOR_MESSAGE_TYPE, version: CONNECTOR_PROTOCOL_VERSION, requestId }, '*')
+    }
+    const repeat = window.setInterval(ask, PAGE_POLL_MS)
+    const timer = window.setTimeout(() => settle(undefined, new Error('No script in this page answered the connector request.')), PAGE_WINDOW_MS)
+    window.addEventListener('message', onMessage)
+    ask()
+  })
+}
+
+/** The transport that answered last, so the next question goes there first. */
+let lastTransport: 'extension' | 'page' | null = null
+
+async function askExtension(timeoutMs: number): Promise<ConnectorAnswer | null> {
+  for (const id of CONNECTOR_IDS) {
     try {
       const answer = await send(id, { type: CONNECTOR_MESSAGE_TYPE, version: CONNECTOR_PROTOCOL_VERSION }, timeoutMs)
-      if (isAnswer(answer)) return answer as ConnectorAnswer
+      if (isAnswer(answer)) { lastTransport = 'extension'; return answer }
     } catch {
       // This ID is not installed here, or it did not answer; the next one is asked.
     }
+  }
+  return null
+}
+
+async function askPage(): Promise<ConnectorAnswer | null> {
+  try {
+    const answer = await postToWindow()
+    if (isAnswer(answer)) { lastTransport = 'page'; return answer }
+  } catch {
+    // No script in this page answered.
+  }
+  return null
+}
+
+/** Asks the extension by ID, then the page's own window, and settles with the first answer, or null. */
+async function ask(timeoutMs: number): Promise<ConnectorAnswer | null> {
+  const order: Array<() => Promise<ConnectorAnswer | null>> = lastTransport === 'page' ? [askPage, () => askExtension(timeoutMs)] : [() => askExtension(timeoutMs), askPage]
+  for (const transport of order) {
+    const answer = await transport()
+    if (answer) return answer
   }
   return null
 }

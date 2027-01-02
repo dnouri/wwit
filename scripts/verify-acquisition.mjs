@@ -38,8 +38,9 @@ async function run(name, body) {
   }
 }
 
-async function open(mode, { width = 1440, height = 1000, ignore } = {}) {
+async function open(mode, { width = 1440, height = 1000, ignore, init } = {}) {
   const context = await browser.newContext({ viewport: { width, height } })
+  if (init) await context.addInitScript(init)
   await stubYouTube(context)
   await seedRelay(context)
   return openIn(context, mode, { ignore })
@@ -544,6 +545,32 @@ async function sessionExtension(check, entry) {
   check('The install steps link the connector to its releases page in a new tab', await installLink.count() === 1 && (await installLink.getAttribute('href')) === 'https://github.com/dnouri/wwit-connector/releases' && (await installLink.getAttribute('target')) === '_blank' && (await installLink.getAttribute('rel')) === 'noreferrer')
   check('The dialog without the extension has no errors', plain.errors.length === 0, plain.errors)
   await plain.context.close()
+
+  // The page side of the Firefox path. Firefox gives a page no `chrome.runtime`, and the extension there
+  // answers through a content script that reads the page's own `window.postMessage`. Here `chrome` is hidden
+  // before the page runs, and a script in the page answers the way that content script does, with two cookies.
+  const relayStub = () => {
+    Object.defineProperty(window, 'chrome', { get: () => undefined, configurable: true })
+    window.addEventListener('message', (event) => {
+      const data = event.data
+      if (event.source !== window || !data || data.type !== 'wwit-youtube-cookies' || data.version !== 1 || typeof data.requestId !== 'string') return
+      window.postMessage({ version: 1, ok: true, requestId: data.requestId, cookies: [
+        { name: 'LOGIN_INFO', value: 'fixture-login-value', domain: '.youtube.com', path: '/', secure: true, httpOnly: true },
+        { name: '__Secure-3PAPISID', value: 'fixture-sapisid-value', domain: '.youtube.com', path: '/', secure: true, httpOnly: false },
+      ] }, '*')
+    })
+  }
+  const relayed = await open('ok', { init: relayStub })
+  const relayDialog = await openRelay(relayed.page)
+  await relayed.page.waitForFunction(() => document.querySelector('.relay-extension')?.getAttribute('data-installed') === 'true', undefined, { timeout: 15000 })
+  check('A connector that answers through the page is offered as USE THE EXTENSION', await useButton(relayDialog).count() === 1 && await extensionLine(relayDialog).textContent().then((text) => !text.includes('Install the WWIT Connector')))
+  await useButton(relayDialog).click()
+  await relayDialog.locator('.session-status.is-ok').waitFor()
+  const relayedStatus = await sessionStatus(relayDialog).textContent()
+  check('The session from the page path is accepted with two cookies', relayedStatus === 'Session from the browser extension, 2 cookies, signed in', relayedStatus)
+  check('The page path is reported as the extension and kept in memory only', (await hookSession(relayed.page)).source === 'extension' && (await stored(relayed.page)) === null)
+  check('The page path has no errors', relayed.errors.length === 0, relayed.errors)
+  await relayed.context.close()
 
   if (!existsSync(path.join(connector, 'manifest.json'))) {
     entry.skipped = `The WWIT Connector was not found at ${connector}; set CONNECTOR_DIR to check the extension session.`
