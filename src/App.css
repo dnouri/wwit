@@ -213,7 +213,7 @@
 .mixer-compact .eq-row { grid-row: span 2; flex-direction: column; align-items: center; }
 .mixer-compact .filter-row { flex-direction: column; align-items: center; }
 .mixer-compact .channel-bottom { grid-column: 1 / -1; }
-.mixer-compact .crossfader-control { position: fixed; z-index: 35; left: 0; right: 0; bottom: 0; flex-wrap: wrap; gap: 0 10px; height: calc(var(--bar-height) + env(safe-area-inset-bottom)); min-height: 0; padding: 4px 16px calc(8px + env(safe-area-inset-bottom)); background: rgba(5,5,5,.97); border-top: 1px solid var(--line-strong); backdrop-filter: blur(18px); }
+.mixer-compact .crossfader-control { position: fixed; z-index: 35; left: 0; right: 0; bottom: 0; flex-wrap: wrap; gap: 0 10px; height: calc(var(--bar-height) + env(safe-area-inset-bottom)); min-height: 0; padding: 4px 16px calc(8px + env(safe-area-inset-bottom)); background: rgba(5,5,5,.97); border-top: 1px solid var(--line-strong); backdrop-filter: blur(18px); box-shadow: 0 -10px 24px rgba(0,0,0,.5); }
 
 /* Queue */
 .queue-panel { position: fixed; inset: 0; z-index: 50; display: none; flex-direction: column; background: var(--p-ink-0); transform: translateY(102%); transition: transform 240ms ease-out; overflow: hidden; }
