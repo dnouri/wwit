@@ -283,6 +283,7 @@ async function fallsBack(check, entry, { mode, why, relay, title }) {
   const deck = deckOf(page)
   await deck.locator('.youtube-stage').waitFor()
   check('The official embed takes the stage', await deck.locator('.youtube-stage').isVisible())
+  check('The fallback deck has no slider under RETRY', await deck.locator('.waveform-wrap [role="slider"]').count() === 0 && await deck.locator('.waveform-card button', { hasText: 'RETRY' }).count() === 1)
   check('The eyebrow announces the YouTube player', (await deck.locator('.deck-eyebrow').textContent()).trim() === 'YOUTUBE PLAYER' && (await deck.locator('.deck-title-block p').textContent()).includes('Plays in the YouTube player'), await deck.locator('.deck-eyebrow').textContent())
   const capability = await deck.locator('.deck-eyebrow').evaluate((element) => getComputedStyle(element).color)
   check('The capability drop is amber with an icon', capability === 'rgb(255, 204, 102)' && await deck.locator('.deck-eyebrow svg').count() >= 2, capability)

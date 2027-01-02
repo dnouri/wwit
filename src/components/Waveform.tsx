@@ -127,13 +127,13 @@ export default function Waveform({ deck, peaks, getSnapshot, onSeek, onSeekBy, o
       <canvas
         ref={canvasRef}
         className="waveform-canvas"
-        role="slider"
+        // The canvas is a slider only while the deck holds audio; under ADD A TRACK or RETRY there is nothing to slide.
+        role={seekable ? 'slider' : undefined}
         tabIndex={seekable ? 0 : -1}
-        aria-hidden={!seekable}
-        aria-label={`Deck ${deck.id} waveform and playhead`}
-        aria-valuemin={0}
-        aria-valuemax={Math.round(deck.duration)}
-        aria-valuenow={Math.round(deck.position)}
+        aria-label={seekable ? `Deck ${deck.id} waveform and playhead` : undefined}
+        aria-valuemin={seekable ? 0 : undefined}
+        aria-valuemax={seekable ? Math.round(deck.duration) : undefined}
+        aria-valuenow={seekable ? Math.round(deck.position) : undefined}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)
           seekFromPointer(event)
