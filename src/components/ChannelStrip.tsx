@@ -6,15 +6,17 @@ interface Props {
   deck: DeckState
   onChange: (key: 'low' | 'mid' | 'high' | 'filter' | 'trim' | 'level', value: number) => void
   getSnapshot: (id: DeckId) => EngineDeckSnapshot
+  /** The compact mixer already names its deck in its own small heading. */
+  compact?: boolean
 }
 
-export default function ChannelStrip({ deck, onChange, getSnapshot }: Props) {
+export default function ChannelStrip({ deck, onChange, getSnapshot, compact = false }: Props) {
   const meter = useRef<HTMLDivElement>(null)
   const stateRef = useRef({ deck, getSnapshot })
   // EQ, filter, and the meter act on samples, so they exist only while a deck has samples.
   const hasSignal = isBufferDeck(deck)
   // With samples the strip is named after its deck; without them, the space stays empty until there is something to say.
-  const label = hasSignal ? `DECK ${deck.id}` : isEmbedDeck(deck) ? 'PLAYER LEVEL' : deck.playback.kind === 'loading' ? 'LOADING' : ''
+  const label = hasSignal ? `DECK ${deck.id}` : isEmbedDeck(deck) ? 'VOLUME' : deck.playback.kind === 'loading' ? 'LOADING' : ''
 
   useEffect(() => {
     stateRef.current = { deck, getSnapshot }
@@ -40,9 +42,11 @@ export default function ChannelStrip({ deck, onChange, getSnapshot }: Props) {
 
   return (
     <div className={`channel-strip channel-${deck.id.toLowerCase()}`}>
-      <div className="channel-heading">
-        <strong>{label}</strong>
-      </div>
+      {!compact && (
+        <div className="channel-heading">
+          <strong>{label}</strong>
+        </div>
+      )}
       <div className="eq-row">
         <Knob label="HIGH" value={deck.high} min={-28} max={8} display={`${deck.high > 0 ? '+' : ''}${deck.high.toFixed(0)}`} onChange={(value) => onChange('high', value)} disabled={!hasSignal} accent={deck.id === 'A' ? 'lime' : 'cyan'} />
         <Knob label="MID" value={deck.mid} min={-28} max={8} display={`${deck.mid > 0 ? '+' : ''}${deck.mid.toFixed(0)}`} onChange={(value) => onChange('mid', value)} disabled={!hasSignal} accent={deck.id === 'A' ? 'lime' : 'cyan'} />
@@ -58,7 +62,8 @@ export default function ChannelStrip({ deck, onChange, getSnapshot }: Props) {
           <div className="vu-meter" ref={meter}>
             {Array.from({ length: 10 }, (_, index) => <span key={index} className={index > 7 ? 'vu-hot' : ''} />)}
           </div>
-          <small>{hasSignal ? 'PEAK' : 'N/A'}</small>
+          {/* The label under the meter names the scale it shows; without samples there is no reading to name. */}
+          <small>{hasSignal ? 'PEAK' : ''}</small>
         </div>
       </div>
     </div>

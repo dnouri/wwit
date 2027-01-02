@@ -209,7 +209,6 @@
 .mixer-compact .mixer-heading { min-height: 62px; }
 .mixer-compact .mixer-channels { border-bottom: 0; }
 .mixer-compact .channel-strip { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
-.mixer-compact .channel-heading { grid-column: 1 / -1; }
 .mixer-compact .eq-row { grid-row: span 2; flex-direction: column; align-items: center; }
 .mixer-compact .filter-row { flex-direction: column; align-items: center; }
 .mixer-compact .channel-bottom { grid-column: 1 / -1; }

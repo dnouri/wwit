@@ -22,7 +22,7 @@ export default function Mixer({ decks, mixer, mobileDeck, compact = false }: Pro
 
       <div className={`mixer-channels ${mobileDeck ? 'single-channel' : ''}`}>
         {visibleDecks.map((deck) => (
-          <ChannelStrip key={deck.id} deck={deck} onChange={(key, value) => mixer.changeDeckValue(deck.id, key, value)} getSnapshot={mixer.getVisualSnapshot} />
+          <ChannelStrip key={deck.id} deck={deck} compact={compact} onChange={(key, value) => mixer.changeDeckValue(deck.id, key, value)} getSnapshot={mixer.getVisualSnapshot} />
         ))}
       </div>
 
