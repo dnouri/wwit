@@ -21,6 +21,7 @@
     "verify:standalone": "node scripts/verify-standalone.mjs",
     "verify:live": "node scripts/verify-live.mjs",
     "verify:session": "node scripts/verify-session.mjs",
+    "verify:session:pair": "node scripts/verify-session-pair.mjs",
     "verify:audio": "node scripts/verify-audio.mjs",
     "test": "npm run build && node scripts/verify-local.mjs",
     "verify:firefox": "node scripts/verify-firefox.mjs",
