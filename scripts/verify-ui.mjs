@@ -105,6 +105,7 @@ try {
   check('Mixer is visible', await page.getByRole('region', { name: 'Mixer', exact: true }).isVisible())
   check('Empty decks show zero remaining time', (await page.locator('.deck-a .deck-readout > div:nth-child(2) strong').textContent()) === '0:00' && (await page.locator('.deck-a .jog-center > span:not(.jog-deck-letter)').textContent()) === '0:00')
   check('Empty decks offer an audio action', await page.locator('.deck-a .waveform-empty').evaluate((element) => element.getBoundingClientRect().height >= 44))
+  check('An empty deck has no slider under its action', await page.locator('.performance-grid .waveform-wrap [role="slider"]').count() === 0)
   const disabled = await page.locator('.deck-a .play-button, .performance-grid .mix-now-button').evaluateAll((elements) => elements.map((element) => ({ disabled: element.disabled, opacity: getComputedStyle(element).opacity, color: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor })))
   check('Disabled transport buttons keep neutral, readable styling', disabled.every((element) => element.disabled && element.opacity === '1' && element.color === 'rgba(240, 240, 240, 0.64)' && element.background === 'rgb(20, 20, 20)'), disabled)
   const emptyDeck = { title: (await page.locator('.deck-a h2').textContent()).trim(), action: (await page.locator('.deck-a .waveform-empty').textContent()).trim(), footnote: (await page.locator('.deck-a .deck-footnote').textContent()).trim(), subtitles: await page.locator('.deck-a .deck-title-block p').count(), eyebrow: (await page.locator('.deck-a .deck-eyebrow').textContent()).trim() }
@@ -235,6 +236,11 @@ try {
     })
     check(`At ${width} no control sits under the bar at the end of the scroll`, end.covered.length === 0, end)
     check(`At ${width} the page does not scroll sideways at the end of the scroll`, !end.sideways, end)
+    const labels = await page.evaluate(() => {
+      const selector = '.control-label, .control-value, .deck-eyebrow, .deck-readout > div span, .bpm-editor span, .loop-row > span, .deck-tool, .text-control, .section-label, .mixer-heading > span, .vu-wrap small, .crossfader-marks span, .jog-center > span:not(.jog-deck-letter)'
+      return [...document.querySelectorAll(selector)].filter((element) => element.getBoundingClientRect().width > 0).map((element) => ({ text: element.textContent?.trim().slice(0, 24), size: parseFloat(getComputedStyle(element).fontSize), cut: element.scrollWidth > element.clientWidth + 1 })).filter((label) => label.size < 11 || label.cut)
+    })
+    check(`At ${width} every control name and value is at least 11 pixels and not cut`, labels.length === 0, labels)
   }
   await page.setViewportSize({ width: 375, height: 812 })
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
