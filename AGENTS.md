@@ -57,7 +57,7 @@ CI runs lint, the browser checks, and the production dependency audit on Node 20
 
 The last complete round passed on Node.js 26.13.1 with `npm run lint`, `npm audit --omit=dev`, and the checks below. The numbers and their limits are in [docs/verification.md](docs/verification.md).
 
-- Chromium 156: `npm test` passes 81 UI, 107 drag, 37 relay, 239 acquisition (18 scenarios, the WWIT Connector scenario included, with the page side of its Firefox path), and 28 playback segments; `npm run verify:audio` passes. Brave 159 passed the round before the connector scenario, with 206 acquisition checks, and has not been rerun since.
+- Chromium 156: `npm test` passes 87 UI, 107 drag, 37 relay, 239 acquisition (18 scenarios, the WWIT Connector scenario included, with the page side of its Firefox path), and 28 playback segments; `npm run verify:audio` passes. Brave 159 passed the round before the connector scenario, with 206 acquisition checks, and has not been rerun since.
 - Playwright's Firefox 162: the UI, relay, and acquisition checks pass; the playback check fails its last reading, the audio-thread round trip (median 9 ms, up to 50 ms while a track installs, limit 20 ms). The reading is the same with a window and the real audio server.
 - The system Firefox 153.9.0 through WebDriver BiDi: mount, demo playback, three layouts, and with `LIVE=1` a real 213 s video, ready in 11.7 s. `node scripts/verify-connector-firefox.mjs` passes there: the dialog finds the connector through the page's own window and reports that the browser holds no YouTube cookies.
 - `npm run verify:standalone`: 50 checks in five scenarios pass without Cloudflare.
