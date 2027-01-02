@@ -1,6 +1,7 @@
 import { probeRelay, type RelayConfig, type RelayProbe } from './relayConfig'
 import { createYtDlpRuntimeFactory, supportsJspi, type YouTubeMetadata, type YouTubeRuntime, type YouTubeRuntimeFactory } from './ytDlpRuntime'
 import type { LoadProgress, UserError, UserErrorCode, YouTubeSession } from './types'
+import { readSession } from './youtubeSession'
 
 export interface AcquireOptions {
   relay?: RelayConfig
@@ -89,18 +90,31 @@ function relayProblem(message: string): UserError | null {
   return null
 }
 
-function describe(error: unknown, phase: CallPhase, signedIn: boolean): UserError {
+type SessionState = 'none' | 'anonymous' | 'signed-in'
+
+function sessionStateOf(session: YouTubeSession | null | undefined): SessionState {
+  if (!session?.text) return 'none'
+  return readSession(session.text).signedIn ? 'signed-in' : 'anonymous'
+}
+
+function describe(error: unknown, phase: CallPhase, sessionState: SessionState): UserError {
   const message = error instanceof Error ? error.message : String(error)
   if (phase === 'start') return { code: 'unavailable', message: 'The audio engine could not start. Check the connection and reload.' }
   // YouTube bounces a network it distrusts to a sign-in page on a host the relay does not forward to. While the
   // metadata is read, that refusal is YouTube's; the relay only reports where the request was headed.
   if (phase === 'metadata' && /CORS proxy error 403[^]*Target host is not allowed/i.test(message)) {
-    return { code: 'unavailable', message: 'YouTube wants this network to sign in. Load a YouTube session under RELAY, or try later or from another network.' }
+    return { code: 'unavailable', message: sessionState === 'signed-in'
+      ? 'YouTube is still asking this network to sign in. Try again later or from another network.'
+      : 'YouTube wants this network to sign in. Sign in to YouTube in this browser or load a signed-in cookies.txt under RELAY, then try again.' }
   }
   const relay = relayProblem(message)
   if (relay) return relay
   if (/sign in to confirm/i.test(message)) {
-    return { code: 'unavailable', message: signedIn ? 'YouTube is refusing this network even with the loaded session. Try again later or from another network.' : 'YouTube is refusing anonymous requests from this network. Load a YouTube session under RELAY, or try later or from another network.' }
+    return { code: 'unavailable', message: sessionState === 'signed-in'
+      ? 'YouTube is refusing this network even with the loaded session. Try again later or from another network.'
+      : sessionState === 'anonymous'
+        ? 'YouTube is still refusing this network with the session loaded. Sign in to YouTube in this browser, or load a signed-in cookies.txt under RELAY, then try again.'
+        : 'YouTube is refusing anonymous requests from this network. Load a YouTube session under RELAY, or try later or from another network.' }
   }
   const detail = detailOf(error)
   if (phase === 'metadata') {
@@ -277,7 +291,7 @@ export function createYouTubeAcquisition(deps: AcquisitionDeps = {}): YouTubeAcq
       }
       // A clean yt-dlp error leaves the interpreter idle; any other failure leaves the worker unusable.
       if (job.runtime && !cleanYtDlpError(error)) discard(job.runtime)
-      settle(job, { kind: 'failure', error: describe(error, phase, Boolean(job.session?.text)) })
+      settle(job, { kind: 'failure', error: describe(error, phase, sessionStateOf(job.session)) })
     } finally {
       job.detach()
       if (interrupt === onAbort) interrupt = null
