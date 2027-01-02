@@ -6,13 +6,14 @@ The last round ran on Node 26.13.1, on one machine, once per browser: Chromium 1
 
 ## What `npm test` runs
 
-`npm test` builds the production site, starts a local preview with its relay, and runs four checks in Chromium. It never contacts YouTube.
+`npm test` builds the production site, starts a local preview with its relay, and runs five checks in Chromium. It never contacts YouTube.
 
 | Check | What it proves | Count |
 | --- | --- | --- |
 | `scripts/verify-ui.mjs` | The site mounts with no exception, error, or failed request. The demo loops play and sync. The layouts fit at 360, 375, 430, 768, 1024, and 1440 pixels with 44-pixel touch targets, and no control sits under the fixed crossfader bar at the end of the scroll. On a 360 by 740 and a 375 by 812 screen CUE and PLAY are above the bar without scrolling, and every control name and value is at least 11 pixels. A notice sits in the header on wide screens and in the crossfader bar on narrower ones, covers no control, and leaves on its own. Focus stays inside the queue and the dialogs and returns on Escape. A page that loads only demos fetches none of the YouTube engine files, and the service worker does not keep them for offline use. | 81 checks |
+| `scripts/verify-drag.mjs` | A queue row dragged onto a deck, with a mouse at 1440, 1024, 768, 430, and 360 pixels and with a finger at 375 and 360: both halves of the screen below the header are targets and the queue is off the screen during the drag; a release in the bottom corners loads deck A or B, and below 1024 pixels a release on B switches the visible deck; a release on the strip over the header, or Escape, loads nothing and keeps the queue open, with the focus on the row; a sideways pull or a 300 ms hold lifts a row, a vertical swipe scrolls the list and lifts nothing, and a cancelled touch leaves nothing behind; a demo row dropped on a slowly loading deck replaces it, and the slow load never replaces the demo; the target rule as a pure function. | 107 checks |
 | `scripts/verify-relay.mjs` | The relay streams a 300 KB body unchanged, forwards only to its host list, checks the access key and the page origin, handles redirects and compressed answers, and answers for the preview. The Cloudflare Worker entry is run with a stubbed network. | 37 checks |
-| `scripts/verify-acquisition.mjs` | Every way a YouTube load can end, with a stand-in engine so no network is needed: a loaded deck with the real waveform and the measured tempo, a load replaced before it finishes, a silent player, a refused relay, an engine that cannot start, the relay dialog, and the YouTube session: a signed-in cookies.txt, one without a login, a refused file, a dropped file, a reload, and REMOVE, with the stand-in engine recording what it received; and the WWIT Connector extension in a second Chromium that carries it, with a cookie set through the DevTools protocol: the dialog without it, USE THE EXTENSION, the memory-only session, the read before each load, the unreachable connector, a reload, and REMOVE. Without the extension's repository next to this one, that half is recorded as skipped. The layouts are repeated for the loaded and the fallback deck. | 235 checks in 18 scenarios |
+| `scripts/verify-acquisition.mjs` | Every way a YouTube load can end, with a stand-in engine so no network is needed: a loaded deck with the real waveform and the measured tempo, a load replaced before it finishes, a silent player, a refused relay, an engine that cannot start, the relay dialog, and the YouTube session: a signed-in cookies.txt, one without a login, a refused file, a dropped file, a reload, and REMOVE, with the stand-in engine recording what it received; and the WWIT Connector extension in a second Chromium that carries it, with a cookie set through the DevTools protocol: the dialog without it, USE THE EXTENSION, the memory-only session, the read before each load, the unreachable connector, a reload, and REMOVE. Without the extension's repository next to this one, that half is recorded as skipped. The layouts are repeated for the loaded and the fallback deck. | 239 checks in 18 scenarios |
 | `scripts/verify-playback.mjs` | Playback stays continuous while the other deck loads, during a transition, through loops and tempo changes, and when loads are cancelled or replaced. Every frame records both playheads, the meters, the frame time, and long tasks. A probe in the audio thread measures how long a round trip takes there, and proves it can see a stall by causing one. | 28 timed segments |
 
 ## Other checks
@@ -21,11 +22,12 @@ The last round ran on Node 26.13.1, on one machine, once per browser: Chromium 1
 | --- | --- |
 | `npm run verify:audio` | The engine's output samples: no clicks at start, pause, seek, loop wrap, fader moves, or EQ changes. Pitch stays within 25 cents with key lock at rates from 0.65 to 1.5. The crossfader follows its curve. The limiter stays below full scale and matches the browser's own compressor. Levels are linear. Run it with `BROWSER=brave` or `BROWSER=firefox` for the other engines. |
 | `npm run verify:firefox` | The system Firefox through its own WebDriver protocol: the site mounts, the demo loop plays, the layouts fit at 375, 768, and 1440 pixels. With `LIVE=1` it also loads a real YouTube video through the engine. |
+| `node scripts/verify-connector-firefox.mjs` | The Firefox path of the WWIT Connector, live: the system Firefox with a throwaway profile and the connector's Firefox build as a temporary add-on. The relay dialog finds the connector without `chrome.runtime`, offers USE THE EXTENSION, and asking it reports that the browser holds no YouTube cookies. It skips with a line when Firefox or the connector build is missing. It is not part of `npm test`. | 4 checks |
 | `npm run verify:standalone` | The relay as its own Node program, with no Cloudflare Worker: plain HTTP on your own machine, an access key, TLS in front of it, no relay at all, and a relay set at build time. |
 | `npm run verify:live` | A real YouTube video through the real engine. It needs the network and is not part of `npm test`. |
 | `npm run verify:session` | The seeded video with a signed-in cookies.txt through the real engine and a relay you name with `RELAY_URL`; `SESSION=none` runs the same load without one. Each run appends its verdict to `tmp/session-check.json`. It needs the network and a cookie file exported from a signed-in YouTube window, and is not part of `npm test`. |
 
-`BROWSER=brave` or `BROWSER=firefox` runs the four checks of `npm test` on that engine instead of Chromium.
+`BROWSER=brave` or `BROWSER=firefox` runs the five checks of `npm test` on that engine instead of Chromium.
 
 ## The interface review
 
@@ -34,7 +36,7 @@ npm run build && PREVIEW_PORT=<port> UI_REVIEW_DIR=tmp/ui-review/after node scri
 node scripts/ui-review-summary.mjs tmp/ui-review/after/lint.json
 ```
 
-`scripts/ui-review.mjs` photographs ten states at seven widths and measures them: pairs of controls whose rectangles overlap, text that is cut, targets under 44 pixels, controls beyond the viewport, and the controls the fixed crossfader bar covers. A control counts as covered when no scroll brings it clear of the bar; content that merely passes under the bar while scrolling is listed separately. The summary groups the findings by how many states show them. The last round, after the notices moved into a status line, the page reserved the bar's height at its end, the phones' stage shrank, the sheets kept their headings, the copy was shortened, and the labels grew to 11 pixels: overlaps fell from 39 to 26, covered controls from 34 to 0, controls beyond the viewport from 0 to 0, and no state cuts text or overflows sideways. The overlaps that remain are page content passing under the sticky header or the fixed bar at one scroll position.
+`scripts/ui-review.mjs` photographs ten states at seven widths and measures them: pairs of controls whose rectangles overlap, text that is cut, targets under 44 pixels, controls beyond the viewport, and the controls the fixed crossfader bar covers. A control counts as covered when no scroll brings it clear of the bar; content that merely passes under the bar while scrolling is listed separately. The summary groups the findings by how many states show them. The last round, after the notices moved into a status line, the page reserved the bar's height at its end, the phones' stage shrank, the sheets kept their headings, the copy was shortened, and the labels grew to 11 pixels: overlaps fell from 39 to 26, covered controls from 34 to 0, controls beyond the viewport from 0 to 0, and no state cuts text or overflows sideways. The overlaps that remain are page content passing under the sticky header or the fixed bar at one scroll position. The round that added the drag, removed the footer label, and left out the BPM field on an empty deck changed none of these numbers: 26 overlaps, 0 covered, 0 beyond the viewport, no cut text, no sideways overflow (`tmp/ui-review/after-drag`).
 
 ## The YouTube session
 
@@ -109,9 +111,15 @@ Chrome asks for that permission with a prompt the first time a public page calls
 
 `node scripts/verify-connector-live.mjs` places a fresh export from a signed-in browser into a test browser as youtube.com cookies, loads the WWIT Connector unpacked, lets the page take the session from it, and loads the seeded video through a relay that admits the page. In the last run the deck became a buffer with the real title in 248 seconds and played, while the same page with the session removed was refused in the same minutes. `npm run verify:session:pair` does the same for the file import: it exports the session again, runs the load with the file and without it, and writes `tmp/session-pair.json`.
 
+
+## The connector's Firefox path
+
+`node scripts/verify-connector-firefox.mjs` starts the system Firefox headless with a throwaway profile, installs the connector's Firefox build as a temporary add-on, and opens the production preview. In the last run (Firefox 153.9.0) the relay dialog found the connector, although the page had no `chrome.runtime`, and offered USE THE EXTENSION; pressing it reported "This browser holds no cookies for youtube.com", which is the answer a fresh profile should give. The page's side of that path is also checked in `npm test`: with `chrome` hidden and a script in the page answering the way the extension's content script does, the dialog offers the extension and the session loads with two cookies.
+
 ## Not verified
 
-- Safari, iOS, and Android.
+- Safari, iOS, and Android. The drag's finger checks send emulated touch events to Chromium; a real finger on a phone has not tried it.
+
 - A deployed Cloudflare Worker, and the relay behind TLS on another machine. The TLS path was exercised locally.
 - Whether the Firefox audio-thread reading is a stall a listener would hear.
 - A link preview of `og.png` on a real chat or social service.
