@@ -309,9 +309,10 @@ async function fallsBack(check, entry, { mode, why, relay, title }) {
 async function relaySettings(check, entry) {
   // The relay probe is answered without a key with 403, so the deck shows a relay fault; the dialog's test
   // button then contacts the relay with the key and receives a healthy answer. Both stay off the network.
-  const { context, page, errors } = await open(null, { ignore: (value) => value.includes('/snapshot-') || value.includes('/ytdlp-proxy?') || value.includes('403') })
+  const { context, page, errors } = await open(null, { ignore: (value) => value.includes('/snapshot-') || value.includes('?url=') || value.includes('403') })
   const probed = []
-  await context.route(/\/ytdlp-proxy\?/, (route) => {
+  // Any relay the page resolves, the one on this machine or a deployment's, answers the probe through this route.
+  await context.route((url) => url.searchParams.has('url'), (route) => {
     const key = route.request().headers()['x-ytdlp-key'] ?? null
     probed.push({ url: route.request().url(), key })
     return key

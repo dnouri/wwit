@@ -229,6 +229,17 @@ async function touchRound(width) {
   for (const step of [1, 2, 3, 4]) await touch('touchMove', [{ x: point.x, y: point.y - step * 30 }])
   await touch('touchEnd', [])
   local('A vertical swipe scrolls the list and shows no zone', (await scrollTop()) > before && await zones(page).count() === 0 && (await queueOpen(page)), { before, after: await scrollTop() })
+  // A fling keeps the list moving after the finger lifts; a point taken before it settles can land on another row.
+  await page.waitForFunction(() => new Promise((resolve) => {
+    const list = document.querySelector('.queue-list')
+    let last = list.scrollTop
+    let still = 0
+    const timer = setInterval(() => {
+      still = list.scrollTop === last ? still + 1 : 0
+      last = list.scrollTop
+      if (still >= 3) { clearInterval(timer); resolve(true) }
+    }, 60)
+  }))
 
   // The browser cancels the touch: nothing loads and no zone stays.
   const beforeCancel = await deck(page, 'b')
